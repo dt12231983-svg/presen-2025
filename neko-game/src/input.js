@@ -3,10 +3,10 @@ import { CONFIG } from './config.js';
 
 /**
  * toWorld: (clientX, clientY) => {x, y}  画面座標→ゲーム内座標
- * 返り値 read() は { target, dragging, tapped } を返し、tapped はリセットされる
+ * 返り値 read() は { target, dragging, tapped, taps } を返す。taps は前回の read 以降のタップ位置（順番どおり）
  */
 export function createInput(canvas, toWorld, cfg = CONFIG) {
-  const state = { target: null, dragging: false, tapped: false, pointerId: null };
+  const state = { target: null, dragging: false, taps: [], pointerId: null };
 
   const clampToWorld = (p) => ({
     x: Math.max(0, Math.min(cfg.world.width, p.x)),
@@ -19,7 +19,7 @@ export function createInput(canvas, toWorld, cfg = CONFIG) {
     canvas.setPointerCapture?.(e.pointerId);
     state.target = clampToWorld(toWorld(e.clientX, e.clientY));
     state.dragging = false; // タップ：その位置へ移動
-    state.tapped = true;
+    state.taps.push(state.target);
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -39,8 +39,8 @@ export function createInput(canvas, toWorld, cfg = CONFIG) {
 
   return {
     read() {
-      const out = { target: state.target, dragging: state.dragging, tapped: state.tapped };
-      state.tapped = false;
+      const out = { target: state.target, dragging: state.dragging, tapped: state.taps.length > 0, taps: state.taps };
+      state.taps = [];
       return out;
     },
   };

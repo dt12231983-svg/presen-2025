@@ -83,15 +83,15 @@ export function placeMultiplier(item, { excitement, matched }, cfg = CONFIG.item
 
 /**
  * 猫が向かう先。近くの要素に引きつけられ、じゃらしとの間に寄っていく。
- * 興奮度が高いほど（excitementRatio: 0〜1）誘惑に負けにくい。
+ * 興奮度が高いほど（excitementRatio: 0〜1）誘惑に負けにくい。lureMul: 年齢ごとの気の散りやすさ
  */
-export function catTarget(cat, toy, list, excitementRatio, cfg = CONFIG.items) {
+export function catTarget(cat, toy, list, excitementRatio, cfg = CONFIG.items, lureMul = 1) {
   let lure = null;
   let w = 0;
   for (const it of activeItems(list)) {
     const t = cfg.types[it.type];
     if (dist(cat, it) > t.attractRadius) continue;
-    const wi = t.pull * (1 - excitementRatio * cfg.focusByExcitement);
+    const wi = Math.min(1, t.pull * lureMul * (1 - excitementRatio * cfg.focusByExcitement));
     if (wi > w) {
       w = wi;
       lure = it;

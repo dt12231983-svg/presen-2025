@@ -174,10 +174,14 @@ export function matchFavorites(scores, favorites) {
   return { match, best };
 }
 
-/** 記録から「動いているか・一致度・一番合っている動き」をまとめて出す */
-export function evaluateMotion(samples, now, favorites, cfg = CONFIG, extra = {}) {
+/**
+ * 記録から「動いているか・一致度・一番合っている動き」をまとめて出す。
+ * extra: 外で計算した一致度（物陰）／boosts: パターンごとの倍率（おもちゃの得意技。上限1）
+ */
+export function evaluateMotion(samples, now, favorites, cfg = CONFIG, extra = {}, boosts = {}) {
   const metrics = analyzeMotion(samples, now, cfg.motion);
   const scores = { ...scorePatterns(metrics, cfg.patterns), ...extra };
+  for (const [k, mul] of Object.entries(boosts)) scores[k] = Math.min(1, scores[k] * mul);
   const { match, best } = matchFavorites(scores, favorites);
   const moving = metrics.recentSpeed >= cfg.motion.stillSpeed;
   return { metrics, scores, match, dominant: match >= cfg.excitement.matchThreshold ? best : null, moving };

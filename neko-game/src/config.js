@@ -21,11 +21,41 @@ export const CONFIG = {
     catchDistance: 40, // この距離以内で捕まる
   },
 
-  // 年齢ごとの補正（ステップ5で選択式にする。今は成猫固定）
+  // 年齢ごとの補正。食いつき＝機敏さ(steer)と、チュールや障害物への気の散りやすさ(lureMul)
   ages: {
-    adult: { name: 'ココ', label: '成猫', excitementMul: 1.0, scoreMul: 1.0, basePointCap: 100 },
+    kitten: {
+      name: 'まる', label: '子猫', desc: 'よく遊ぶ・すぐ興奮', excitementMul: 1.3, scoreMul: 0.7, basePointCap: 60,
+      speedMul: 1.25, steer: 8, lureMul: 0.7, size: 0.8, sit: null,
+      lines: { caught: 'つかまえたにゃ！' },
+    },
+    adult: {
+      name: 'ココ', label: '成猫', desc: 'ふつう', excitementMul: 1.0, scoreMul: 1.0, basePointCap: 100,
+      speedMul: 1.0, steer: 6, lureMul: 1.0, size: 1.0, sit: null,
+      lines: { caught: 'とったにゃ' },
+    },
+    senior: {
+      name: 'ごん', label: '老猫', desc: '座り込みがち・高得点', excitementMul: 0.6, scoreMul: 1.5, basePointCap: 100,
+      speedMul: 0.8, steer: 4, lureMul: 1.3, size: 1.1,
+      // じゃらしの速さ(直近1秒の平均px/s)がこの範囲を outSec 外れると座り込み、範囲内を recoverSec 続けると復帰
+      sit: { minSpeed: 120, maxSpeed: 260, outSec: 0.8, recoverSec: 2.5 },
+      lines: { caught: 'やっと…つかまえたにゃ', sit: 'ちょっと休憩にゃ…' },
+    },
   },
+  ageOrder: ['kitten', 'adult', 'senior'],
   defaultAge: 'adult',
+
+  // 柄は見た目のみ
+  coats: { mike: { label: '三毛' }, white: { label: '白' }, black: { label: '黒' }, hachiware: { label: 'ハチワレ' } },
+  coatOrder: ['mike', 'white', 'black', 'hachiware'],
+  defaultCoat: 'mike',
+
+  // おもちゃと得意な動かし方。得意な動きは一致度を toySpecialtyMul 倍（上限1）
+  toys: {
+    mouse: { label: 'ネズミ', specialties: ['zigzag', 'stopBurst'] },
+    string: { label: 'ひも', specialties: ['drag', 'circle'] },
+    jarashi: { label: 'じゃらし', specialties: ['shake', 'hide'] },
+  },
+  toySpecialtyMul: 1.25,
 
   round: {
     readySec: 1.2, // 開始前の待ち時間

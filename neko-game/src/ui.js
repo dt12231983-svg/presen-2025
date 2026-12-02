@@ -1,16 +1,12 @@
-// 描画（仮図形）。素材はステップ7で差し替える
+// 画面の描画（HUD・帯・アイテムの予告など）。猫やおもちゃの図形は sprites.js
 import { CONFIG } from './config.js';
+import { drawCat, drawToy, drawItemShape } from './sprites.js';
+import { drawTitle } from './title.js';
 
 export const UI = {
   colors: {
     bg: '#fdf6ec',
     floor: '#f3e3cc',
-    cat: '#e8a65a',
-    catDark: '#b8742e',
-    eye: '#2b2118',
-    pink: '#f29aa6',
-    stick: '#8a6a45',
-    toy: '#ff7aa8',
     text: '#3d2c1e',
     sub: '#7a6552',
     gaugeBg: '#ead8c0',
@@ -18,14 +14,10 @@ export const UI = {
     gaugeHigh: '#ef5b5b',
     overlay: 'rgba(61, 44, 30, 0.55)',
     white: '#ffffff',
-    churu: '#b07ad8',
-    churuCap: '#f2d15c',
-    box: '#c99a63',
-    boxDark: '#9c7344',
-    scratcher: '#d9c39a',
-    scratcherLine: '#a88a5c',
     warn: '#ef5b5b',
     place: '#3fa66b',
+    fav: '#d9822b',
+    bubble: '#ffffff',
   },
   blinkHz: 6, // 消える前・予告の点滅の速さ
   font: '"Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif',
@@ -34,111 +26,11 @@ export const UI = {
   overlayH: 160,
 };
 
-function text(ctx, str, x, y, size, color, align = 'left', weight = 700) {
+export function text(ctx, str, x, y, size, color, align = 'left', weight = 700) {
   ctx.font = `${weight} ${size}px ${UI.font}`;
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.fillText(str, x, y);
-}
-
-function drawCat(ctx, cat, toy, cfg) {
-  const r = cfg.cat.radius;
-  const c = UI.colors;
-  ctx.save();
-  ctx.translate(cat.x, cat.y);
-  // しっぽ
-  ctx.strokeStyle = c.catDark;
-  ctx.lineWidth = 8;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-cat.facing * r * 0.8, r * 0.5);
-  ctx.quadraticCurveTo(-cat.facing * r * 1.6, r * 0.2, -cat.facing * r * 1.3, -r * 0.6);
-  ctx.stroke();
-  // 耳
-  ctx.fillStyle = c.cat;
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(s * r * 0.85, -r * 0.35);
-    ctx.lineTo(s * r * 0.65, -r * 1.25);
-    ctx.lineTo(s * r * 0.15, -r * 0.8);
-    ctx.fill();
-  }
-  // 顔
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  // 目（じゃらしを見る）
-  const a = Math.atan2(toy.y - cat.y, toy.x - cat.x);
-  for (const s of [-1, 1]) {
-    ctx.fillStyle = c.white;
-    ctx.beginPath();
-    ctx.arc(s * r * 0.38, -r * 0.1, r * 0.22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = c.eye;
-    ctx.beginPath();
-    ctx.arc(s * r * 0.38 + Math.cos(a) * r * 0.08, -r * 0.1 + Math.sin(a) * r * 0.08, r * 0.12, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // 鼻
-  ctx.fillStyle = c.pink;
-  ctx.beginPath();
-  ctx.arc(0, r * 0.22, r * 0.09, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawToy(ctx, toy, cfg) {
-  const c = UI.colors;
-  const { width, height } = cfg.world;
-  ctx.strokeStyle = c.stick;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(width + 20, height * 0.55);
-  ctx.quadraticCurveTo((toy.x + width) / 2, toy.y - 60, toy.x, toy.y);
-  ctx.stroke();
-  ctx.fillStyle = c.toy;
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.ellipse(toy.x + Math.cos(a) * 7, toy.y + Math.sin(a) * 7, cfg.toy.radius * 0.7, 5, a, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function drawItemShape(ctx, it, cfg) {
-  const c = UI.colors;
-  const r = cfg.items.types[it.type].radius;
-  ctx.save();
-  ctx.translate(it.x, it.y);
-  if (it.type === 'churu') {
-    ctx.rotate(-0.4);
-    ctx.fillStyle = c.churu;
-    ctx.beginPath();
-    ctx.roundRect(-r * 0.5, -r, r, r * 2, r * 0.3);
-    ctx.fill();
-    ctx.fillStyle = c.churuCap;
-    ctx.fillRect(-r * 0.5, -r, r, r * 0.4);
-  } else if (it.type === 'box') {
-    ctx.fillStyle = c.boxDark;
-    ctx.fillRect(-r, -r * 0.9, r * 2, r * 0.3); // 開いたふた
-    ctx.fillStyle = c.box;
-    ctx.fillRect(-r, -r * 0.6, r * 2, r * 1.6);
-    ctx.strokeStyle = c.boxDark;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-r, -r * 0.6, r * 2, r * 1.6);
-  } else {
-    ctx.fillStyle = c.scratcher;
-    ctx.fillRect(-r * 0.6, -r, r * 1.2, r * 2);
-    ctx.strokeStyle = c.scratcherLine;
-    ctx.lineWidth = 2;
-    for (let y = -r + 6; y < r; y += 7) {
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.6, y);
-      ctx.lineTo(r * 0.6, y);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
 }
 
 function drawItems(ctx, game, cfg) {
@@ -190,14 +82,20 @@ function drawHud(ctx, game, cfg) {
   text(ctx, arrow, g.x + g.w - 8, g.y + 16, 14, c.text, 'right');
 
   const labels = cfg.patternLabels;
-  const favs = game.favorites.map((f) => labels[f]).join('・');
-  text(ctx, `${game.age.name}（${game.age.label}）の得意な動き：${favs}`, g.x, 76, 15, c.text);
+  const setup = game.setup;
+  const toyLabel = cfg.toys[setup.toy].label;
+  text(ctx, `${game.age.name}（${game.age.label}）× ${toyLabel}`, g.x, 70, 15, c.text);
+  if (setup.isFavoriteToy) text(ctx, '★好きなおもちゃ！', cfg.world.width - g.x, 70, 14, c.fav, 'right');
+  else text(ctx, `好きなおもちゃ：${cfg.toys[setup.favoriteToy].label}`, cfg.world.width - g.x, 70, 12, c.sub, 'right', 500);
+  // ◎＝おもちゃの得意技（一致しやすい）
+  const favs = game.favorites.map((f) => `${labels[f]}${game.boosts[f] ? '◎' : ''}`).join('・');
+  text(ctx, `得意な動き：${favs}`, g.x, 92, 14, c.text);
   const ev = game.eval;
   const now = ev?.dominant ? labels[ev.dominant] : ev && !ev.moving ? '止まっている' : '—';
-  text(ctx, `いまの動き：${now}　一致度 ${Math.round((ev?.match ?? 0) * 100)}%`, g.x, 100, 14, c.sub, 'left', 500);
+  text(ctx, `いまの動き：${now}　一致度 ${Math.round((ev?.match ?? 0) * 100)}%`, g.x, 112, 13, c.sub, 'left', 500);
   const mul = game.speed / game.cat.baseSpeed;
   const fat = game.excitement.fatigue < 1 ? `　飽き ×${game.excitement.fatigue.toFixed(2)}` : '';
-  text(ctx, `猫の速さ ×${mul.toFixed(2)}${fat}　ラウンド ${game.round}`, g.x, 122, 14, c.sub, 'left', 500);
+  text(ctx, `猫の速さ ×${mul.toFixed(2)}${fat}　ラウンド ${game.round}`, g.x, 132, 13, c.sub, 'left', 500);
 
   // スコアとコンボ
   const sc = game.score;
@@ -225,22 +123,44 @@ function overlay(ctx, cfg, title, sub) {
   text(ctx, sub, width / 2, cy + 40, 18, UI.colors.white, 'center', 500);
 }
 
+/** 座り込み中の吹き出し */
+function drawSitBubble(ctx, game, cfg) {
+  const { x, y } = game.cat;
+  const r = cfg.cat.radius * game.age.size;
+  const sit = game.age.sit;
+  ctx.fillStyle = UI.colors.bubble;
+  ctx.beginPath();
+  ctx.roundRect(x - 80, y - r - 62, 160, 40, 12);
+  ctx.fill();
+  text(ctx, game.age.lines.sit, x, y - r - 36, 15, UI.colors.text, 'center');
+  // 復帰までの進み具合
+  const p = Math.min(1, game.sit.inSec / sit.recoverSec);
+  ctx.fillStyle = UI.colors.gaugeBg;
+  ctx.fillRect(x - 60, y - r - 16, 120, 6);
+  ctx.fillStyle = UI.colors.place;
+  ctx.fillRect(x - 60, y - r - 16, 120 * p, 6);
+  text(ctx, `ちょうどいい速さ（${sit.minSpeed}〜${sit.maxSpeed}）で動かすと復帰`, x, y + r + 22, 12, UI.colors.sub, 'center', 500);
+}
+
 export function draw(ctx, game, cfg = CONFIG) {
   const { width, height } = cfg.world;
   ctx.fillStyle = UI.colors.bg;
   ctx.fillRect(0, 0, width, height);
+  if (game.phase === 'title') return drawTitle(ctx, game, cfg);
   ctx.fillStyle = UI.colors.floor;
   ctx.fillRect(0, height * 0.18, width, height * 0.82);
 
-  drawCat(ctx, game.cat, game.toy, cfg);
-  drawToy(ctx, game.toy, cfg);
+  const sitting = game.sit.sitting;
+  drawCat(ctx, game.cat, game.toy, { radius: cfg.cat.radius * game.age.size, coat: game.coat, sitting });
+  drawToy(ctx, game.toy, game.setup.toy, cfg);
   drawItems(ctx, game, cfg); // じゃらし・猫の上に描いて「物陰」「箱に入る」に見せる
   drawHud(ctx, game, cfg);
+  if (sitting && game.phase === 'play') drawSitBubble(ctx, game, cfg);
 
   if (game.phase === 'ready') overlay(ctx, cfg, `ラウンド ${game.round}`, 'タップ・ドラッグでじゃらしを動かそう');
   if (game.phase === 'caught') {
     const r = game.lastResult;
-    overlay(ctx, cfg, 'つかまえたにゃ！', `得点 ${r.roundScore}（最高 ${r.maxCombo} コンボ）／合計 ${game.totalScore}`);
+    overlay(ctx, cfg, game.age.lines.caught, `得点 ${r.roundScore}（最高 ${r.maxCombo} コンボ）／合計 ${game.totalScore}`);
     text(ctx, 'タップで次のラウンドへ', width / 2, height * UI.overlayY + 66, 14, UI.colors.white, 'center', 500);
   }
 }

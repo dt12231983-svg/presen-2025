@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { createGame, update } from './game.js';
 import { createInput } from './input.js';
 import { draw } from './ui.js';
+import { titleHitTest } from './title.js';
 
 const MAX_DT = 0.05; // タブ復帰時などの大きな飛びを抑える
 
@@ -36,7 +37,9 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(MAX_DT, (now - last) / 1000);
   last = now;
-  update(game, dt, input.read());
+  const inp = input.read();
+  if (game.phase === 'title') inp.actions = inp.taps.map((p) => titleHitTest(p)).filter(Boolean);
+  update(game, dt, inp);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
