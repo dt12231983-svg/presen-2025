@@ -1,25 +1,38 @@
-// ゲームの進行（タイトル・ラウンド・じゃらし・猫・興奮度・スコア・アイテム）。描画は ui.js
+// ゲームの進行（タイトル・ラウンド・リザルト・ゲーム終了）。描画は ui.js
 import { CONFIG } from './config.js';
 import { evaluateMotion, createExcitement, updateExcitement, catSpeed } from './excitement.js';
 import { createCat, updateCat, catches, createSit, updateSit } from './cat.js';
 import { createScore, updateScore, finalizeRound } from './score.js';
 import { createItemState, updateItems, nearestItem, placeMultiplier, catTarget, createHide, updateHide } from './items.js';
 import { drawRoundSetup, toyBoosts } from './round.js';
+import { spendStamina, roundSpeedFactor, mood, loadHighScore, recordHighScore } from './session.js';
 
 export { pickFavorites } from './round.js';
 
 /**
  * selection: { age, coat } を渡すとタイトルを飛ばしてすぐ始める（テスト用）。
- * 省略するとタイトル画面から。
+ * 省略するとタイトル画面から。storage: ハイスコア保存先（localStorage 互換。null なら保存しない）
  */
-export function createGame(rng = Math.random, selection = null, cfg = CONFIG) {
+export function createGame(rng = Math.random, selection = null, cfg = CONFIG, storage = null) {
   const game = {
-    rng, round: 0, time: 0, phaseTime: 0, totalScore: 0, lastResult: null,
+    rng, storage, time: 0, phaseTime: 0,
+    highScore: loadHighScore(storage, cfg.highScoreKey),
     selection: { age: cfg.defaultAge, coat: cfg.defaultCoat, ...selection },
   };
-  if (selection) startRound(game, cfg);
+  if (selection) startGame(game, cfg);
   else game.phase = 'title';
   return game;
+}
+
+/** 新しいゲーム（スタミナ満タン・合計0）を始める */
+export function startGame(game, cfg = CONFIG) {
+  game.round = 0;
+  game.totalScore = 0;
+  game.bestCombo = 0;
+  game.stamina = cfg.stamina.totalSec;
+  game.lastResult = null;
+  game.gameResult = null;
+  startRound(game, cfg);
 }
 
 export function startRound(game, cfg = CONFIG) {
@@ -29,6 +42,7 @@ export function startRound(game, cfg = CONFIG) {
   game.age = cfg.ages[game.selection.age];
   game.coat = game.selection.coat;
   game.cat = createCat(game.rng, cfg.cat, game.age);
+  game.cat.baseSpeed *= roundSpeedFactor(game.round, cfg.difficulty);
   game.sit = createSit();
   game.waitInput = true; // ラウンド開始のタップ位置にじゃらしが飛ばないよう、次の操作まで待つ
   game.toy = { x: cfg.toy.startX, y: cfg.toy.startY, tx: cfg.toy.startX, ty: cfg.toy.startY, speed: cfg.toy.tapSpeed };
@@ -54,7 +68,7 @@ function updateTitle(game, actions, cfg) {
     if (game.phase !== 'title') return;
     if (action.kind === 'age' && cfg.ages[action.key]) game.selection.age = action.key;
     if (action.kind === 'coat' && cfg.coats[action.key]) game.selection.coat = action.key;
-    if (action.kind === 'start') startRound(game, cfg);
+    if (action.kind === 'start') startGame(game, cfg);
   }
 }
 
@@ -81,8 +95,12 @@ export function update(game, dt, input, cfg = CONFIG) {
   game.phaseTime += dt;
 
   if (game.phase === 'title') return updateTitle(game, input.actions ?? [], cfg);
-  if (game.phase === 'caught') {
-    if (input.tapped && game.phaseTime >= cfg.round.restartDelaySec) startRound(game, cfg);
+  if (game.phase === 'result' || game.phase === 'gameover') {
+    if (!input.tapped || game.phaseTime < cfg.round.restartDelaySec) return;
+    if (game.phase === 'gameover') game.phase = 'title';
+    else if (game.stamina > 0) startRound(game, cfg);
+    else finishGame(game, cfg);
+    game.phaseTime = 0;
     return;
   }
 
@@ -109,7 +127,34 @@ export function update(game, dt, input, cfg = CONFIG) {
   updatePlay(game, dt, cfg);
 }
 
+/** ラウンド終了：得点を確定して合計に加算。reason: 'caught' | 'timeout' */
+function endRound(game, reason, cfg) {
+  if (reason === 'caught') game.stamina = spendStamina(game.stamina, cfg.stamina.caughtPenaltySec);
+  const r = finalizeRound(game.score, game.age.scoreMul);
+  game.totalScore += r.roundScore;
+  game.bestCombo = Math.max(game.bestCombo, r.maxCombo);
+  game.lastResult = { ...r, reason, stamina: game.stamina, mood: mood(r.roundScore, cfg.result.roundHighScore) };
+  game.phase = 'result';
+  game.phaseTime = 0;
+}
+
+/** ゲーム終了：ハイスコアを保存 */
+function finishGame(game, cfg) {
+  const rec = recordHighScore(game.storage, game.totalScore, game.highScore, cfg.highScoreKey);
+  game.highScore = rec.highScore;
+  game.gameResult = {
+    total: game.totalScore,
+    rounds: game.round,
+    bestCombo: game.bestCombo,
+    isNewRecord: rec.isNewRecord,
+    mood: mood(game.totalScore, cfg.result.gameHighScore),
+  };
+  game.phase = 'gameover';
+}
+
 function updatePlay(game, dt, cfg) {
+  game.stamina = spendStamina(game.stamina, dt);
+  if (game.stamina <= 0) return endRound(game, 'timeout', cfg);
   const toy = game.toy;
   const favToy = game.setup.isFavoriteToy;
   game.items = updateItems(game.items, dt, game.rng, [game.cat, toy], cfg.items);
@@ -160,10 +205,5 @@ function updatePlay(game, dt, cfg) {
   const target = catTarget(game.cat, toy, items, exRatio, cfg.items, game.age.lureMul);
   game.lure = target.lure;
   updateCat(game.cat, target, game.speed, dt, cfg.cat, cfg.world);
-  if (catches(game.cat, toy, cfg.cat)) {
-    game.phase = 'caught';
-    game.phaseTime = 0;
-    game.lastResult = finalizeRound(game.score, game.age.scoreMul);
-    game.totalScore += game.lastResult.roundScore;
-  }
+  if (catches(game.cat, toy, cfg.cat)) endRound(game, 'caught', cfg);
 }

@@ -26,19 +26,19 @@ export const CONFIG = {
     kitten: {
       name: 'まる', label: '子猫', desc: 'よく遊ぶ・すぐ興奮', excitementMul: 1.3, scoreMul: 0.7, basePointCap: 60,
       speedMul: 1.25, steer: 8, lureMul: 0.7, size: 0.8, sit: null,
-      lines: { caught: 'つかまえたにゃ！' },
+      lines: { caught: 'つかまえたにゃ！', high: 'たのしかったにゃー！もっかいやろー！', low: 'ねむくなっちゃったにゃ…' },
     },
     adult: {
       name: 'ココ', label: '成猫', desc: 'ふつう', excitementMul: 1.0, scoreMul: 1.0, basePointCap: 100,
       speedMul: 1.0, steer: 6, lureMul: 1.0, size: 1.0, sit: null,
-      lines: { caught: 'とったにゃ' },
+      lines: { caught: 'とったにゃ', high: 'なかなかやるにゃ', low: 'ちょっと物足りないにゃ' },
     },
     senior: {
       name: 'ごん', label: '老猫', desc: '座り込みがち・高得点', excitementMul: 0.6, scoreMul: 1.5, basePointCap: 100,
       speedMul: 0.8, steer: 4, lureMul: 1.3, size: 1.1,
       // じゃらしの速さ(直近1秒の平均px/s)がこの範囲を outSec 外れると座り込み、範囲内を recoverSec 続けると復帰
       sit: { minSpeed: 120, maxSpeed: 260, outSec: 0.8, recoverSec: 2.5 },
-      lines: { caught: 'やっと…つかまえたにゃ', sit: 'ちょっと休憩にゃ…' },
+      lines: { caught: 'やっと…つかまえたにゃ', high: 'ふぅ…まだまだ現役にゃ', low: '……zzzにゃ', sit: 'ちょっと休憩にゃ…' },
     },
   },
   ageOrder: ['kitten', 'adult', 'senior'],
@@ -57,9 +57,25 @@ export const CONFIG = {
   },
   toySpecialtyMul: 1.25,
 
+  // スタミナ＝1ゲームの持ち時間（全猫共通・全ラウンド共通で消費）
+  stamina: {
+    totalSec: 180,
+    caughtPenaltySec: 10, // 捕まったときに減る量（仮値）
+  },
+
+  // ラウンドが進むほど難しく（仮：猫の速さ +5%/ラウンド）
+  difficulty: { catSpeedPerRound: 0.05 },
+
+  // リザルトの台詞の出し分け（年齢倍率を掛けた後の得点）
+  result: {
+    roundHighScore: 800, // ラウンド得点がこれ以上なら「高得点」の台詞
+    gameHighScore: 4000, // ゲーム合計がこれ以上なら「高得点」の台詞
+  },
+  highScoreKey: 'jarenyanko.highScore', // localStorage のキー
+
   round: {
     readySec: 1.2, // 開始前の待ち時間
-    restartDelaySec: 0.6, // 捕まってから再開タップを受け付けるまで
+    restartDelaySec: 0.6, // リザルト・ゲーム終了画面でタップを受け付けるまで
     twoFavoritesChance: 0.5, // 得意な動かし方が2つになる確率
   },
 

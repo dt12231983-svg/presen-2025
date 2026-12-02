@@ -33,8 +33,8 @@ test('タップ・ドラッグでじゃらしが動く', () => {
 
 test('放っておくと捕まってラウンド終了、タップで次ラウンド', () => {
   const g = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
-  for (let i = 0; i < 60 * 20 && g.phase !== 'caught'; i++) update(g, 1 / 60, idle);
-  assert.equal(g.phase, 'caught');
+  for (let i = 0; i < 60 * 20 && g.phase !== 'result'; i++) update(g, 1 / 60, idle);
+  assert.equal(g.phase, 'result');
   for (let i = 0; i < 60; i++) update(g, 1 / 60, idle);
   update(g, 1 / 60, { ...idle, tapped: true });
   assert.equal(g.round, 2);
@@ -46,8 +46,8 @@ test('捕まるとラウンド得点が確定して合計に加算、次ラウ�
   const g = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
   for (let i = 0; i < 60 * 3; i++) update(g, 1 / 60, idle);
   g.score.raw = 123.4; // 得点が入っている状態を作る
-  for (let i = 0; i < 60 * 20 && g.phase !== 'caught'; i++) update(g, 1 / 60, idle);
-  assert.equal(g.phase, 'caught');
+  for (let i = 0; i < 60 * 20 && g.phase !== 'result'; i++) update(g, 1 / 60, idle);
+  assert.equal(g.phase, 'result');
   assert.equal(g.lastResult.roundScore, Math.round(123.4 * g.age.scoreMul));
   assert.equal(g.totalScore, g.lastResult.roundScore);
   for (let i = 0; i < 60; i++) update(g, 1 / 60, idle);

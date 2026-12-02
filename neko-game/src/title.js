@@ -79,4 +79,5 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
     }
   }
   text(ctx, 'タップでその場所へ・ドラッグで引きずって動かそう', W / 2, 712, 13, c.sub, 'center', 500);
+  text(ctx, `持ち時間 ${cfg.stamina.totalSec / 60}分 ／ ハイスコア ${game.highScore} 点`, W / 2, 740, 13, c.sub, 'center', 700);
 }

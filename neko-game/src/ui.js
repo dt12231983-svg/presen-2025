@@ -2,6 +2,7 @@
 import { CONFIG } from './config.js';
 import { drawCat, drawToy, drawItemShape } from './sprites.js';
 import { drawTitle } from './title.js';
+import { drawResult, drawGameOver, formatTime } from './result.js';
 
 export const UI = {
   colors: {
@@ -22,6 +23,7 @@ export const UI = {
   blinkHz: 6, // 消える前・予告の点滅の速さ
   font: '"Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif',
   gauge: { x: 24, y: 24, w: 432, h: 22 },
+  stamina: { x: 96, y: 7, w: 360, h: 9, lowSec: 30 }, // lowSec 以下で赤くする
   overlayY: 0.8, // 帯の中心（画面の高さに対する割合）
   overlayH: 160,
 };
@@ -66,9 +68,21 @@ function drawItems(ctx, game, cfg) {
   }
 }
 
+function drawStamina(ctx, game, cfg) {
+  const c = UI.colors;
+  const s = UI.stamina;
+  const low = game.stamina <= s.lowSec;
+  text(ctx, `スタミナ ${formatTime(game.stamina)}`, UI.gauge.x, s.y + 9, 11, low ? c.warn : c.sub, 'left', 700);
+  ctx.fillStyle = c.gaugeBg;
+  ctx.fillRect(s.x, s.y, s.w, s.h);
+  ctx.fillStyle = low ? c.warn : c.place;
+  ctx.fillRect(s.x, s.y, (s.w * game.stamina) / cfg.stamina.totalSec, s.h);
+}
+
 function drawHud(ctx, game, cfg) {
   const c = UI.colors;
   const g = UI.gauge;
+  drawStamina(ctx, game, cfg);
   const v = game.excitement.value / cfg.excitement.max;
   ctx.fillStyle = c.gaugeBg;
   ctx.fillRect(g.x, g.y, g.w, g.h);
@@ -158,9 +172,6 @@ export function draw(ctx, game, cfg = CONFIG) {
   if (sitting && game.phase === 'play') drawSitBubble(ctx, game, cfg);
 
   if (game.phase === 'ready') overlay(ctx, cfg, `ラウンド ${game.round}`, 'タップ・ドラッグでじゃらしを動かそう');
-  if (game.phase === 'caught') {
-    const r = game.lastResult;
-    overlay(ctx, cfg, game.age.lines.caught, `得点 ${r.roundScore}（最高 ${r.maxCombo} コンボ）／合計 ${game.totalScore}`);
-    text(ctx, 'タップで次のラウンドへ', width / 2, height * UI.overlayY + 66, 14, UI.colors.white, 'center', 500);
-  }
+  if (game.phase === 'result') drawResult(ctx, game, cfg);
+  if (game.phase === 'gameover') drawGameOver(ctx, game, cfg);
 }
