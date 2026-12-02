@@ -60,7 +60,7 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
       const age = cfg.ages[b.key];
       card(ctx, b, sel.age === b.key);
       const cat = { x: cx, y: b.y + 66, facing: 1 };
-      drawCat(ctx, cat, look, { radius: TITLE.previewCatR * age.size, coat: sel.coat, sitting: false });
+      drawCat(ctx, cat, look, { radius: TITLE.previewCatR * age.size, age: b.key, coat: sel.coat, sitting: false });
       text(ctx, `${age.name}`, cx, b.y + 132, 20, c.text, 'center', 900);
       text(ctx, age.label, cx, b.y + 152, 13, c.sub, 'center', 700);
       text(ctx, age.desc, cx, b.y + 172, 11, c.sub, 'center', 500);
@@ -68,7 +68,7 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
     } else if (b.kind === 'coat') {
       card(ctx, b, sel.coat === b.key);
       const cat = { x: cx, y: b.y + 50, facing: 1 };
-      drawCat(ctx, cat, look, { radius: TITLE.coatCatR, coat: b.key, sitting: false });
+      drawCat(ctx, cat, look, { radius: TITLE.coatCatR, age: sel.age, coat: b.key, sitting: false });
       text(ctx, cfg.coats[b.key].label, cx, b.y + 100, 14, c.text, 'center', 700);
     } else {
       ctx.fillStyle = c.gaugeHigh;

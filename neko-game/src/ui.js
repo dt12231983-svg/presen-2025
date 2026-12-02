@@ -24,6 +24,7 @@ export const UI = {
   font: '"Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif',
   gauge: { x: 24, y: 24, w: 432, h: 22 },
   stamina: { x: 96, y: 7, w: 360, h: 9, lowSec: 30 }, // lowSec 以下で赤くする
+  mute: { x: 452, y: 776, r: 20 }, // ミュートボタン（右下）
   overlayY: 0.8, // 帯の中心（画面の高さに対する割合）
   overlayH: 160,
 };
@@ -156,7 +157,52 @@ function drawSitBubble(ctx, game, cfg) {
   text(ctx, `ちょうどいい速さ（${sit.minSpeed}〜${sit.maxSpeed}）で動かすと復帰`, x, y + r + 22, 12, UI.colors.sub, 'center', 500);
 }
 
-export function draw(ctx, game, cfg = CONFIG) {
+/** ミュートボタンの当たり判定 */
+export function muteHit(pos) {
+  const m = UI.mute;
+  return Math.hypot(pos.x - m.x, pos.y - m.y) <= m.r;
+}
+
+/** スピーカーの形（ミュート中は×） */
+function drawMuteButton(ctx, muted) {
+  const { x, y, r } = UI.mute;
+  const c = UI.colors;
+  ctx.fillStyle = c.white;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = c.text;
+  ctx.beginPath();
+  ctx.moveTo(x - 10, y - 4);
+  ctx.lineTo(x - 5, y - 4);
+  ctx.lineTo(x + 2, y - 10);
+  ctx.lineTo(x + 2, y + 10);
+  ctx.lineTo(x - 5, y + 4);
+  ctx.lineTo(x - 10, y + 4);
+  ctx.fill();
+  ctx.strokeStyle = muted ? c.warn : c.text;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (muted) {
+    ctx.moveTo(x + 6, y - 5);
+    ctx.lineTo(x + 13, y + 5);
+    ctx.moveTo(x + 13, y - 5);
+    ctx.lineTo(x + 6, y + 5);
+  } else {
+    ctx.arc(x + 3, y, 7, -0.8, 0.8);
+    ctx.moveTo(x + 13, y - 8);
+    ctx.arc(x + 3, y, 12, -0.8, 0.8);
+  }
+  ctx.stroke();
+}
+
+/** view: { muted } など、ゲームの外の状態 */
+export function draw(ctx, game, cfg = CONFIG, view = {}) {
+  drawScene(ctx, game, cfg);
+  drawMuteButton(ctx, view.muted);
+}
+
+function drawScene(ctx, game, cfg) {
   const { width, height } = cfg.world;
   ctx.fillStyle = UI.colors.bg;
   ctx.fillRect(0, 0, width, height);
@@ -165,7 +211,7 @@ export function draw(ctx, game, cfg = CONFIG) {
   ctx.fillRect(0, height * 0.18, width, height * 0.82);
 
   const sitting = game.sit.sitting;
-  drawCat(ctx, game.cat, game.toy, { radius: cfg.cat.radius * game.age.size, coat: game.coat, sitting });
+  drawCat(ctx, game.cat, game.toy, { radius: cfg.cat.radius * game.age.size, age: game.ageKey, coat: game.coat, sitting });
   drawToy(ctx, game.toy, game.setup.toy, cfg);
   drawItems(ctx, game, cfg); // じゃらし・猫の上に描いて「物陰」「箱に入る」に見せる
   drawHud(ctx, game, cfg);

@@ -15,7 +15,7 @@ export { pickFavorites } from './round.js';
  */
 export function createGame(rng = Math.random, selection = null, cfg = CONFIG, storage = null) {
   const game = {
-    rng, storage, time: 0, phaseTime: 0,
+    rng, storage, time: 0, phaseTime: 0, events: [],
     highScore: loadHighScore(storage, cfg.highScoreKey),
     selection: { age: cfg.defaultAge, coat: cfg.defaultCoat, ...selection },
   };
@@ -23,6 +23,16 @@ export function createGame(rng = Math.random, selection = null, cfg = CONFIG, st
   else game.phase = 'title';
   return game;
 }
+
+/** 興奮度→鳴き声の種類 'low' | 'mid' | 'high' */
+export function meowLevel(excitement, cfg = CONFIG.audio) {
+  if (excitement < cfg.meowLevels[0]) return 'low';
+  return excitement < cfg.meowLevels[1] ? 'mid' : 'high';
+}
+
+const randIn = (rng, [lo, hi]) => lo + (hi - lo) * rng();
+/** 音や演出のきっかけ。main.js が毎フレーム読み出す */
+const emit = (game, type, data = {}) => game.events.push({ type, ...data });
 
 /** 新しいゲーム（スタミナ満タン・合計0）を始める */
 export function startGame(game, cfg = CONFIG) {
@@ -39,7 +49,9 @@ export function startRound(game, cfg = CONFIG) {
   game.round++;
   game.phase = 'ready';
   game.phaseTime = 0;
-  game.age = cfg.ages[game.selection.age];
+  game.ageKey = game.selection.age;
+  game.age = cfg.ages[game.ageKey];
+  game.meowIn = randIn(game.rng, cfg.audio.meowIntervalSec);
   game.coat = game.selection.coat;
   game.cat = createCat(game.rng, cfg.cat, game.age);
   game.cat.baseSpeed *= roundSpeedFactor(game.round, cfg.difficulty);
@@ -66,6 +78,7 @@ export function startRound(game, cfg = CONFIG) {
 function updateTitle(game, actions, cfg) {
   for (const action of actions) {
     if (game.phase !== 'title') return;
+    emit(game, 'ui');
     if (action.kind === 'age' && cfg.ages[action.key]) game.selection.age = action.key;
     if (action.kind === 'coat' && cfg.coats[action.key]) game.selection.coat = action.key;
     if (action.kind === 'start') startGame(game, cfg);
@@ -91,12 +104,14 @@ function moveToy(toy, dt, cfg) {
  * input: { target: {x,y}|null, dragging, tapped, actions }（actions はタイトル画面で押されたボタン）
  */
 export function update(game, dt, input, cfg = CONFIG) {
+  game.events = [];
   game.time += dt;
   game.phaseTime += dt;
 
   if (game.phase === 'title') return updateTitle(game, input.actions ?? [], cfg);
   if (game.phase === 'result' || game.phase === 'gameover') {
     if (!input.tapped || game.phaseTime < cfg.round.restartDelaySec) return;
+    emit(game, 'ui');
     if (game.phase === 'gameover') game.phase = 'title';
     else if (game.stamina > 0) startRound(game, cfg);
     else finishGame(game, cfg);
@@ -136,6 +151,7 @@ function endRound(game, reason, cfg) {
   game.lastResult = { ...r, reason, stamina: game.stamina, mood: mood(r.roundScore, cfg.result.roundHighScore) };
   game.phase = 'result';
   game.phaseTime = 0;
+  emit(game, reason === 'caught' ? 'catch' : 'timeup');
 }
 
 /** ゲーム終了：ハイスコアを保存 */
@@ -150,6 +166,7 @@ function finishGame(game, cfg) {
     mood: mood(game.totalScore, cfg.result.gameHighScore),
   };
   game.phase = 'gameover';
+  emit(game, 'gameover', { newRecord: rec.isNewRecord });
 }
 
 function updatePlay(game, dt, cfg) {
@@ -157,13 +174,20 @@ function updatePlay(game, dt, cfg) {
   if (game.stamina <= 0) return endRound(game, 'timeout', cfg);
   const toy = game.toy;
   const favToy = game.setup.isFavoriteToy;
+  const prevPhase = new Map(game.items.list.map((it) => [it.id, it.phase]));
   game.items = updateItems(game.items, dt, game.rng, [game.cat, toy], cfg.items);
   const items = game.items.list;
+  for (const it of items) {
+    if (!prevPhase.has(it.id)) emit(game, 'warn', { item: it.type });
+    else if (prevPhase.get(it.id) === 'warn' && it.phase === 'active') emit(game, 'appear', { item: it.type });
+  }
   game.hide = updateHide(game.hide, toy, items, dt, cfg.items, cfg.patterns.soft);
   game.near = nearestItem(toy, items, cfg.items);
   game.eval = evaluateMotion(game.samples, game.time, game.favorites, cfg, { hide: game.hide.score }, game.boosts);
+  const wasSitting = game.sit.sitting;
   game.sit = updateSit(game.sit, game.eval.metrics.avgSpeed, dt, game.age.sit, game.hide.hidden);
   const sitting = game.sit.sitting; // 座り込み中は追わず、興奮度が下がり、得点は入らない
+  if (sitting && !wasSitting) emit(game, 'sit');
 
   game.excitement = updateExcitement(
     game.excitement,
@@ -182,6 +206,7 @@ function updatePlay(game, dt, cfg) {
   game.speed = catSpeed(game.cat.baseSpeed, game.excitement.value, cfg.excitement);
   const matched = !sitting && game.eval.moving && game.eval.match >= cfg.excitement.matchThreshold;
   game.placeMul = placeMultiplier(game.near, { excitement: game.excitement.value, matched }, cfg.items);
+  const prevCombo = game.score.combo;
   game.score = updateScore(
     game.score,
     {
@@ -195,6 +220,13 @@ function updatePlay(game, dt, cfg) {
     dt,
     cfg.score,
   );
+
+  if (game.score.combo > prevCombo) emit(game, 'combo', { combo: game.score.combo });
+  game.meowIn -= dt;
+  if (game.meowIn <= 0 && !sitting) {
+    emit(game, 'meow', { level: meowLevel(game.excitement.value, cfg.audio) });
+    game.meowIn = randIn(game.rng, cfg.audio.meowIntervalSec);
+  }
 
   if (sitting) {
     game.lure = null;

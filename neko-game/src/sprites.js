@@ -1,5 +1,20 @@
-// 猫・おもちゃ・アイテムの仮図形。素材（イラスト）はステップ7でここを差し替える
+// 猫・おもちゃ・アイテムの描画。assets/manifest.json に画像があればそれを、無ければ仮図形を描く
 import { CONFIG } from './config.js';
+import { getImage } from './assets.js';
+
+// 画像の表示サイズ（当たり判定の半径に対する倍率）
+export const IMAGE_SCALE = { cat: 2.6, toy: 3, item: 2.4 };
+
+/** 画像を中心合わせで描く。flip で左右反転（画像は右向きで用意する） */
+function drawImageAt(ctx, img, x, y, size, flip = false) {
+  const h = size;
+  const w = (img.width / img.height) * size;
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
 
 const DARK = '#2f2a27';
 const WHITE = '#fffaf2';
@@ -38,8 +53,11 @@ function circle(ctx, x, y, r) {
   ctx.fill();
 }
 
-/** 猫。opts: { radius, coat, sitting } */
+/** 猫。opts: { radius, age, coat, sitting } */
 export function drawCat(ctx, cat, lookAt, opts) {
+  const key = `cat_${opts.age}_${opts.coat}`;
+  const img = (opts.sitting && getImage(`${key}_sit`)) || getImage(key);
+  if (img) return drawImageAt(ctx, img, cat.x, cat.y, opts.radius * IMAGE_SCALE.cat, cat.facing < 0);
   const c = SPRITE_COLORS;
   const coat = COATS[opts.coat] ?? COATS.mike;
   const r = opts.radius;
@@ -123,6 +141,8 @@ export function drawToy(ctx, toy, kind, cfg = CONFIG) {
   ctx.moveTo(width + 20, height * 0.55);
   ctx.quadraticCurveTo((toy.x + width) / 2, toy.y - 60, toy.x, toy.y);
   ctx.stroke();
+  const img = getImage(`toy_${kind}`);
+  if (img) return drawImageAt(ctx, img, toy.x, toy.y, r * IMAGE_SCALE.toy);
   ctx.save();
   ctx.translate(toy.x, toy.y);
   if (kind === 'mouse') {
@@ -167,6 +187,8 @@ export function drawToy(ctx, toy, kind, cfg = CONFIG) {
 export function drawItemShape(ctx, it, cfg = CONFIG) {
   const c = SPRITE_COLORS;
   const r = cfg.items.types[it.type].radius;
+  const img = getImage(`item_${it.type}`);
+  if (img) return drawImageAt(ctx, img, it.x, it.y, r * IMAGE_SCALE.item);
   ctx.save();
   ctx.translate(it.x, it.y);
   if (it.type === 'churu') {

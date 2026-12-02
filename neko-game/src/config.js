@@ -73,6 +73,19 @@ export const CONFIG = {
   },
   highScoreKey: 'jarenyanko.highScore', // localStorage のキー
 
+  // 音（素材が無い間は synth.js の仮の音を鳴らす）
+  audio: {
+    masterVolume: 0.8,
+    seVolume: 0.5,
+    bgmVolume: 0.12,
+    meowIntervalSec: [3, 6], // 鳴き声の間隔（最小,最大）
+    meowLevels: [34, 67], // 興奮度がこれ未満なら low、次の値未満なら mid、それ以上は high
+    mutedKey: 'jarenyanko.muted',
+    bgmStepSec: 0.28, // 仮BGMの1音の長さ
+    bgmLookaheadSec: 0.6, // 仮BGMを先読みで予約する長さ
+    bgmTickMs: 100,
+  },
+
   round: {
     readySec: 1.2, // 開始前の待ち時間
     restartDelaySec: 0.6, // リザルト・ゲーム終了画面でタップを受け付けるまで

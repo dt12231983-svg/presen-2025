@@ -3,9 +3,10 @@ import { CONFIG } from './config.js';
 
 /**
  * toWorld: (clientX, clientY) => {x, y}  画面座標→ゲーム内座標
+ * onUiTap: (pos) => boolean  ミュートボタンなどゲーム外のボタン。true を返したタップはゲームに渡さない
  * 返り値 read() は { target, dragging, tapped, taps } を返す。taps は前回の read 以降のタップ位置（順番どおり）
  */
-export function createInput(canvas, toWorld, cfg = CONFIG) {
+export function createInput(canvas, toWorld, cfg = CONFIG, onUiTap = null) {
   const state = { target: null, dragging: false, taps: [], pointerId: null };
 
   const clampToWorld = (p) => ({
@@ -15,9 +16,11 @@ export function createInput(canvas, toWorld, cfg = CONFIG) {
 
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    const pos = clampToWorld(toWorld(e.clientX, e.clientY));
+    if (onUiTap?.(pos)) return;
     state.pointerId = e.pointerId;
     canvas.setPointerCapture?.(e.pointerId);
-    state.target = clampToWorld(toWorld(e.clientX, e.clientY));
+    state.target = pos;
     state.dragging = false; // タップ：その位置へ移動
     state.taps.push(state.target);
   });

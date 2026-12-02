@@ -4,7 +4,7 @@ import { drawCat } from './sprites.js';
 import { UI, text } from './ui.js';
 
 export const RESULT = {
-  panel: { x: 30, y: 360, w: 420, h: 410, r: 24 },
+  panel: { x: 30, y: 340, w: 420, h: 410, r: 24 }, // 右下のミュートボタンに重ねない
   over: { x: 30, y: 120, w: 420, h: 600, r: 28 },
   catR: 44,
 };
@@ -48,7 +48,7 @@ export function drawResult(ctx, game, cfg = CONFIG) {
   text(ctx, `最高 ${r.maxCombo} コンボ　／　合計 ${game.totalScore} 点`, cx, p.y + 186, 15, c.text, 'center');
   const pen = r.reason === 'caught' ? `（捕まって −${cfg.stamina.caughtPenaltySec}秒）` : '';
   text(ctx, `残りスタミナ ${formatTime(r.stamina)}${pen}`, cx, p.y + 214, 14, c.sub, 'center', 500);
-  drawCat(ctx, { x: cx, y: p.y + 290, facing: 1 }, { x: cx, y: p.y + 400 }, { radius: RESULT.catR * game.age.size, coat: game.coat, sitting: false });
+  drawCat(ctx, { x: cx, y: p.y + 290, facing: 1 }, { x: cx, y: p.y + 400 }, { radius: RESULT.catR * game.age.size, age: game.ageKey, coat: game.coat, sitting: false });
   bubble(ctx, game.age.lines[r.mood], cx, p.y + 366);
   const next = game.stamina > 0 ? 'タップで次のラウンドへ' : 'タップで結果発表へ';
   text(ctx, next, cx, p.y + p.h - 14, 14, c.sub, 'center', 500);
@@ -68,7 +68,7 @@ export function drawGameOver(ctx, game) {
   if (g.isNewRecord) text(ctx, '★ ハイスコア更新！ ★', cx, p.y + 256, 20, c.fav, 'center', 900);
   else text(ctx, `ハイスコア ${game.highScore} 点`, cx, p.y + 256, 16, c.sub, 'center', 700);
   text(ctx, `最高 ${g.bestCombo} コンボ`, cx, p.y + 288, 15, c.text, 'center');
-  drawCat(ctx, { x: cx, y: p.y + 380, facing: 1 }, { x: cx, y: p.y + 500 }, { radius: RESULT.catR * game.age.size, coat: game.coat, sitting: g.mood === 'low' });
+  drawCat(ctx, { x: cx, y: p.y + 380, facing: 1 }, { x: cx, y: p.y + 500 }, { radius: RESULT.catR * game.age.size, age: game.ageKey, coat: game.coat, sitting: g.mood === 'low' });
   bubble(ctx, game.age.lines[g.mood], cx, p.y + 470);
   text(ctx, 'タップでタイトルへ', cx, p.y + p.h - 22, 15, c.sub, 'center', 500);
 }
