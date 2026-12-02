@@ -16,10 +16,15 @@ export function createInput(canvas, toWorld, cfg = CONFIG, onUiTap = null) {
 
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (!e.isPrimary || state.pointerId !== null) return; // 2本目の指は無視（じゃらしが飛ばないように）
     const pos = clampToWorld(toWorld(e.clientX, e.clientY));
     if (onUiTap?.(pos)) return;
     state.pointerId = e.pointerId;
-    canvas.setPointerCapture?.(e.pointerId);
+    try {
+      canvas.setPointerCapture?.(e.pointerId); // 指が画面外へ出てもドラッグを続ける
+    } catch {
+      // 捕捉できなくても操作は続ける
+    }
     state.target = pos;
     state.dragging = false; // タップ：その位置へ移動
     state.taps.push(state.target);

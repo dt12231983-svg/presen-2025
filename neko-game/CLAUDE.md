@@ -11,6 +11,9 @@ Webで動く猫じゃらしミニゲーム。タップ／ドラッグでじゃ�
 
 ## ファイル構成
 index.html / src/{main,game,cat,input,excitement,score,items,ui,audio,config}.js / tests/
+- 追加：src/{round,session,title,result,sprites,assets,synth}.js（抽選・スタミナ/ハイスコア・タイトル・リザルト・図形・素材の差し替え口・仮の音）
+- 素材：assets/manifest.json に登録したものだけ使う（docs/assets.md）
+- 調整：tools/sim.mjs（ボットで遊ばせて集計）、実機確認は docs/playtest.md
 
 ## トークン節約ルール（必ず守る）
 1. 仕様は必要な節だけ読む。ファイル全体の再読込をしない。変更は差分編集（Edit）で行う。

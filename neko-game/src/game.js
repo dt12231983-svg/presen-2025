@@ -148,7 +148,7 @@ function endRound(game, reason, cfg) {
   const r = finalizeRound(game.score, game.age.scoreMul);
   game.totalScore += r.roundScore;
   game.bestCombo = Math.max(game.bestCombo, r.maxCombo);
-  game.lastResult = { ...r, reason, stamina: game.stamina, mood: mood(r.roundScore, cfg.result.roundHighScore) };
+  game.lastResult = { ...r, reason, stamina: game.stamina, mood: mood(r.roundScore, game.age.highScore.round) };
   game.phase = 'result';
   game.phaseTime = 0;
   emit(game, reason === 'caught' ? 'catch' : 'timeup');
@@ -163,7 +163,7 @@ function finishGame(game, cfg) {
     rounds: game.round,
     bestCombo: game.bestCombo,
     isNewRecord: rec.isNewRecord,
-    mood: mood(game.totalScore, cfg.result.gameHighScore),
+    mood: mood(game.totalScore, game.age.highScore.game),
   };
   game.phase = 'gameover';
   emit(game, 'gameover', { newRecord: rec.isNewRecord });

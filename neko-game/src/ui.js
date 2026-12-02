@@ -196,10 +196,21 @@ function drawMuteButton(ctx, muted) {
   ctx.stroke();
 }
 
-/** view: { muted } など、ゲームの外の状態 */
+/** 横向きのときの案内 */
+function drawRotateHint(ctx, cfg) {
+  const { width, height } = cfg.world;
+  ctx.fillStyle = UI.colors.overlay;
+  ctx.fillRect(0, 0, width, height);
+  text(ctx, '縦向きで遊んでね', width / 2, height / 2, 32, UI.colors.white, 'center', 900);
+  text(ctx, '画面を回転すると続きから遊べます', width / 2, height / 2 + 40, 16, UI.colors.white, 'center', 500);
+}
+
+/** view: { muted, landscape, fps } など、ゲームの外の状態 */
 export function draw(ctx, game, cfg = CONFIG, view = {}) {
   drawScene(ctx, game, cfg);
   drawMuteButton(ctx, view.muted);
+  if (view.fps != null) text(ctx, `${Math.round(view.fps)} fps`, 8, cfg.world.height - 8, 12, UI.colors.sub, 'left', 700);
+  if (view.landscape) drawRotateHint(ctx, cfg);
 }
 
 function drawScene(ctx, game, cfg) {

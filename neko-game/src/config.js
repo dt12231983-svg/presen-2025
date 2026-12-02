@@ -2,6 +2,15 @@
 export const CONFIG = {
   world: { width: 480, height: 800 },
 
+  // 画面表示（スマホ向け）
+  view: {
+    maxDpr: 2, // 高解像度端末でも描画倍率をここまでに抑えて軽くする
+    maxDt: 0.05, // タブ復帰時などの大きな時間の飛びを抑える
+    landscapeRatio: 1.1, // 横÷縦 がこれを超えたら「縦向きで遊んでね」
+    fpsSmoothing: 0.05, // ?debug のFPS表示のなめらかさ
+    fpsMax: 240, // これを超える瞬間値はFPS計算に入れない（同じ時刻のフレーム対策）
+  },
+
   toy: {
     radius: 14,
     startX: 240,
@@ -15,7 +24,7 @@ export const CONFIG = {
     radius: 34,
     startX: 240,
     startY: 680,
-    baseSpeed: 110, // 基礎スピード(px/s)
+    baseSpeed: 95, // 基礎スピード(px/s)（tools/sim.mjs で調整：110→95）
     speedJitter: 0.1, // 基礎スピードのランダム幅(±10%)
     steer: 6, // 向きの変わりやすさ（大きいほど機敏）
     catchDistance: 40, // この距離以内で捕まる
@@ -25,19 +34,23 @@ export const CONFIG = {
   ages: {
     kitten: {
       name: 'まる', label: '子猫', desc: 'よく遊ぶ・すぐ興奮', excitementMul: 1.3, scoreMul: 0.7, basePointCap: 60,
-      speedMul: 1.25, steer: 8, lureMul: 0.7, size: 0.8, sit: null,
+      speedMul: 1.1, steer: 8, lureMul: 0.7, size: 0.8, sit: null,
+      // highScore: 「高得点」の台詞を出す得点（年齢倍率を掛けた後。tools/sim.mjs の上手なボットの上位25%くらい）
+      highScore: { round: 200, game: 1500 },
       lines: { caught: 'つかまえたにゃ！', high: 'たのしかったにゃー！もっかいやろー！', low: 'ねむくなっちゃったにゃ…' },
     },
     adult: {
       name: 'ココ', label: '成猫', desc: 'ふつう', excitementMul: 1.0, scoreMul: 1.0, basePointCap: 100,
       speedMul: 1.0, steer: 6, lureMul: 1.0, size: 1.0, sit: null,
+      highScore: { round: 400, game: 4000 },
       lines: { caught: 'とったにゃ', high: 'なかなかやるにゃ', low: 'ちょっと物足りないにゃ' },
     },
     senior: {
       name: 'ごん', label: '老猫', desc: '座り込みがち・高得点', excitementMul: 0.6, scoreMul: 1.5, basePointCap: 100,
       speedMul: 0.8, steer: 4, lureMul: 1.3, size: 1.1,
       // じゃらしの速さ(直近1秒の平均px/s)がこの範囲を outSec 外れると座り込み、範囲内を recoverSec 続けると復帰
-      sit: { minSpeed: 120, maxSpeed: 260, outSec: 0.8, recoverSec: 2.5 },
+      sit: { minSpeed: 100, maxSpeed: 300, outSec: 1.2, recoverSec: 2.0 },
+      highScore: { round: 600, game: 2500 },
       lines: { caught: 'やっと…つかまえたにゃ', high: 'ふぅ…まだまだ現役にゃ', low: '……zzzにゃ', sit: 'ちょっと休憩にゃ…' },
     },
   },
@@ -66,11 +79,6 @@ export const CONFIG = {
   // ラウンドが進むほど難しく（仮：猫の速さ +5%/ラウンド）
   difficulty: { catSpeedPerRound: 0.05 },
 
-  // リザルトの台詞の出し分け（年齢倍率を掛けた後の得点）
-  result: {
-    roundHighScore: 800, // ラウンド得点がこれ以上なら「高得点」の台詞
-    gameHighScore: 4000, // ゲーム合計がこれ以上なら「高得点」の台詞
-  },
   highScoreKey: 'jarenyanko.highScore', // localStorage のキー
 
   // 音（素材が無い間は synth.js の仮の音を鳴らす）

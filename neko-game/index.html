@@ -2,11 +2,18 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>じゃれにゃんこ</title>
+  <meta name="theme-color" content="#3d2c1e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <style>
-    html, body { margin: 0; height: 100%; background: #3d2c1e; overflow: hidden; }
-    canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+    html, body { margin: 0; height: 100%; background: #3d2c1e; overflow: hidden; overscroll-behavior: none; }
+    /* スマホ：引っ張りスクロール・長押しメニュー・タップの青い枠・文字選択を出さない */
+    body { margin: 0; position: fixed; -webkit-tap-highlight-color: transparent;
+      /* ノッチ・ホームバーの下にスタミナ表示やボタンが潜らないよう、安全領域の内側に置く */
+      inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+    canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   </style>
 </head>
 <body>

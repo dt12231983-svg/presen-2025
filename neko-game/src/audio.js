@@ -122,8 +122,16 @@ export function createAudio(storage = null, cfg = CONFIG.audio) {
     return muted;
   }
 
+  /** アプリ切り替え・画面オフで音を止める／戻ったら再開 */
+  function setPaused(paused) {
+    if (!ctx) return;
+    if (paused) ctx.suspend();
+    else ctx.resume();
+  }
+
   return {
     unlock,
+    setPaused,
     toggleMute,
     isMuted: () => muted,
     handle: (events) => events.forEach((e) => play(soundForEvent(e), e)),

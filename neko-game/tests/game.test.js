@@ -65,3 +65,8 @@ test('ラウンド開始のタップ位置にはじゃらしが飛ばない（�
   for (let i = 0; i < 60; i++) update(g, 1 / 60, { target: { x: 100, y: 300 }, dragging: false, tapped: false });
   assert.deepEqual([g.toy.x, g.toy.y], [100, 300]);
 });
+
+test('画面設定の値（スマホ向け）', () => {
+  assert.ok(CONFIG.view.maxDpr >= 1 && CONFIG.view.maxDpr <= 3);
+  assert.ok(CONFIG.view.maxDt > 0 && CONFIG.view.maxDt <= 0.1);
+});
