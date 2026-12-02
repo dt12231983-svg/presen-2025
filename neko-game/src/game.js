@@ -1,6 +1,6 @@
 // ゲームの進行（タイトル・ラウンド・リザルト・ゲーム終了）。描画は ui.js
 import { CONFIG } from './config.js';
-import { evaluateMotion, createExcitement, updateExcitement, catSpeed } from './excitement.js';
+import { evaluateMotion, createExcitement, updateExcitement, catSpeed, moodLevel } from './excitement.js';
 import { createCat, updateCat, catches, createSit, updateSit } from './cat.js';
 import { createScore, updateScore, finalizeRound } from './score.js';
 import { createItemState, updateItems, nearestItem, placeMultiplier, catTarget, createHide, updateHide } from './items.js';
@@ -70,6 +70,11 @@ export function startRound(game, cfg = CONFIG) {
   game.near = null; // じゃらしの近くの要素
   game.placeMul = 1;
   game.lure = null; // 猫が気を取られている要素
+  game.lureSince = 0; // 気を取られ始めた時刻（「！」の出方に使う）
+  game.lureId = null;
+  game.lureSeen = -Infinity;
+  game.mood = 0; // 猫の気分 0〜3（表情・マーク・BGM）
+  game.matched = false; // 得意な動きができているか
   game.lastResult = null;
   game.speed = game.cat.baseSpeed;
 }
@@ -204,7 +209,11 @@ function updatePlay(game, dt, cfg) {
     cfg.excitement,
   );
   game.speed = catSpeed(game.cat.baseSpeed, game.excitement.value, cfg.excitement);
+  const lv = moodLevel(game.excitement.value, cfg.excitement.moodLevels);
+  if (lv > game.mood) emit(game, 'moodup', { level: lv });
+  game.mood = lv;
   const matched = !sitting && game.eval.moving && game.eval.match >= cfg.excitement.matchThreshold;
+  game.matched = matched;
   game.placeMul = placeMultiplier(game.near, { excitement: game.excitement.value, matched }, cfg.items);
   const prevCombo = game.score.combo;
   game.score = updateScore(
@@ -236,6 +245,15 @@ function updatePlay(game, dt, cfg) {
   const exRatio = game.excitement.value / cfg.excitement.max;
   const target = catTarget(game.cat, toy, items, exRatio, cfg.items, game.age.lureMul);
   game.lure = target.lure;
+  if (game.lure) {
+    // 新しく気を取られたら「！」（同じ物に一瞬だけ外れて戻ったときは出し直さない）
+    if (game.lure.id !== game.lureId || game.time - game.lureSeen > cfg.items.lureAlertGapSec) {
+      game.lureSince = game.time;
+      emit(game, 'lure', { item: game.lure.type });
+    }
+    game.lureId = game.lure.id;
+    game.lureSeen = game.time;
+  }
   updateCat(game.cat, target, game.speed, dt, cfg.cat, cfg.world);
   if (catches(game.cat, toy, cfg.cat)) endRound(game, 'caught', cfg);
 }

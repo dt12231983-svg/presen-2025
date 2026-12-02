@@ -5,7 +5,7 @@ import { CONFIG } from './config.js';
 export function createCat(rng = Math.random, cfg = CONFIG.cat, age = {}) {
   const jitter = (rng() * 2 - 1) * cfg.speedJitter;
   return {
-    x: cfg.startX, y: cfg.startY, vx: 0, vy: 0, facing: 1,
+    x: cfg.startX, y: cfg.startY, vx: 0, vy: 0, facing: 1, stride: 0, // stride: 歩いた距離（足の動きに使う）
     baseSpeed: cfg.baseSpeed * (age.speedMul ?? 1) * (1 + jitter),
     steer: age.steer ?? cfg.steer,
   };
@@ -60,6 +60,7 @@ export function updateCat(cat, target, speed, dt, cfg = CONFIG.cat, world = CONF
     cat.vx *= speed / v;
     cat.vy *= speed / v;
   }
+  cat.stride = (cat.stride ?? 0) + Math.min(v, speed) * dt;
   cat.x = Math.max(cfg.radius, Math.min(world.width - cfg.radius, cat.x + cat.vx * dt));
   cat.y = Math.max(cfg.radius, Math.min(world.height - cfg.radius, cat.y + cat.vy * dt));
   if (Math.abs(cat.vx) > 1) cat.facing = Math.sign(cat.vx);

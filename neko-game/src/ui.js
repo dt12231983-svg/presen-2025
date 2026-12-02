@@ -1,6 +1,8 @@
 // 画面の描画（HUD・帯・アイテムの予告など）。猫やおもちゃの図形は sprites.js
 import { CONFIG } from './config.js';
-import { drawCat, drawToy, drawItemShape } from './sprites.js';
+import { drawToy, drawItemShape } from './sprites.js';
+import { drawCat } from './catSprite.js';
+import { drawCatMarks } from './catMarks.js';
 import { drawTitle } from './title.js';
 import { drawResult, drawGameOver, formatTime } from './result.js';
 
@@ -25,6 +27,9 @@ export const UI = {
   gauge: { x: 24, y: 24, w: 432, h: 22 },
   stamina: { x: 96, y: 7, w: 360, h: 9, lowSec: 30 }, // lowSec 以下で赤くする
   mute: { x: 452, y: 776, r: 20 }, // ミュートボタン（右下）
+  chip: { y: 80, h: 26, padX: 10, gap: 6, labelW: 74 }, // 得意な動きの札
+  catDrawScale: 1.25, // 猫の絵の大きさ（当たり判定の半径に対する倍率）
+  fatigueHint: 0.8, // 飽き倍率がこれ未満で「飽きてきた」を出す
   overlayY: 0.8, // 帯の中心（画面の高さに対する割合）
   overlayH: 160,
 };
@@ -92,7 +97,8 @@ function drawHud(ctx, game, cfg) {
   grad.addColorStop(1, c.gaugeHigh);
   ctx.fillStyle = grad;
   ctx.fillRect(g.x, g.y, g.w * v, g.h);
-  text(ctx, `興奮度 ${Math.round(game.excitement.value)}`, g.x + 8, g.y + 16, 14, c.text);
+  const moodLabel = cfg.excitement.moodLabels[game.mood ?? 0];
+  text(ctx, `興奮度 ${Math.round(game.excitement.value)}　${moodLabel}`, g.x + 8, g.y + 16, 14, c.text);
   const arrow = game.excitement.delta > 0 ? '▲' : game.excitement.delta < 0 ? '▼' : '';
   text(ctx, arrow, g.x + g.w - 8, g.y + 16, 14, c.text, 'right');
 
@@ -102,15 +108,10 @@ function drawHud(ctx, game, cfg) {
   text(ctx, `${game.age.name}（${game.age.label}）× ${toyLabel}`, g.x, 70, 15, c.text);
   if (setup.isFavoriteToy) text(ctx, '★好きなおもちゃ！', cfg.world.width - g.x, 70, 14, c.fav, 'right');
   else text(ctx, `好きなおもちゃ：${cfg.toys[setup.favoriteToy].label}`, cfg.world.width - g.x, 70, 12, c.sub, 'right', 500);
-  // ◎＝おもちゃの得意技（一致しやすい）
-  const favs = game.favorites.map((f) => `${labels[f]}${game.boosts[f] ? '◎' : ''}`).join('・');
-  text(ctx, `得意な動き：${favs}`, g.x, 92, 14, c.text);
-  const ev = game.eval;
-  const now = ev?.dominant ? labels[ev.dominant] : ev && !ev.moving ? '止まっている' : '—';
-  text(ctx, `いまの動き：${now}　一致度 ${Math.round((ev?.match ?? 0) * 100)}%`, g.x, 112, 13, c.sub, 'left', 500);
+  drawFavorites(ctx, game, cfg);
   const mul = game.speed / game.cat.baseSpeed;
-  const fat = game.excitement.fatigue < 1 ? `　飽き ×${game.excitement.fatigue.toFixed(2)}` : '';
-  text(ctx, `猫の速さ ×${mul.toFixed(2)}${fat}　ラウンド ${game.round}`, g.x, 132, 13, c.sub, 'left', 500);
+  text(ctx, `ラウンド ${game.round}　猫の速さ ×${mul.toFixed(2)}`, g.x, 126, 13, c.sub, 'left', 500);
+  if (game.excitement.fatigue < UI.fatigueHint) text(ctx, '同じ動きに飽きてきた…', cfg.world.width - g.x, 126, 13, c.warn, 'right', 700);
 
   // スコアとコンボ
   const sc = game.score;
@@ -126,7 +127,37 @@ function drawHud(ctx, game, cfg) {
   if (game.placeMul > 1) text(ctx, `場所 ×${game.placeMul.toFixed(1)}（${types[game.near.type].label}）`, g.x, 218, 15, c.place);
   else if (game.near) text(ctx, `${types[game.near.type].label}の近く（興奮を保つと倍率）`, g.x, 218, 13, c.sub, 'left', 500);
   if (game.hide.hidden) text(ctx, 'じゃらしを隠し中…', cfg.world.width - g.x, 218, 13, c.sub, 'right', 500);
-  else if (game.lure) text(ctx, `${types[game.lure.type].label}が気になる…`, cfg.world.width - g.x, 218, 13, c.sub, 'right', 500);
+  else if (game.lure) text(ctx, `！ ${types[game.lure.type].label}が気になってる`, cfg.world.width - g.x, 218, 15, c.warn, 'right', 900);
+}
+
+/** 得意な動き。今できている動きは色付きで光る（一致度の数字の代わり） */
+function drawFavorites(ctx, game, cfg) {
+  const c = UI.colors;
+  const ch = UI.chip;
+  text(ctx, '得意な動き', UI.gauge.x, ch.y + 18, 13, c.sub, 'left', 700);
+  let x = UI.gauge.x + ch.labelW;
+  const pulse = 0.5 + 0.5 * Math.sin(game.time * 10);
+  for (const f of game.favorites) {
+    const label = `${cfg.patternLabels[f]}${game.boosts[f] ? '◎' : ''}`; // ◎＝おもちゃの得意技
+    ctx.font = `700 13px ${UI.font}`;
+    const w = ctx.measureText(label).width + ch.padX * 2;
+    const on = game.matched && game.eval?.dominant === f;
+    ctx.beginPath();
+    ctx.roundRect(x, ch.y, w, ch.h, ch.h / 2);
+    if (on) {
+      ctx.fillStyle = c.fav;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 210, 63, ${pulse})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = c.sub;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    text(ctx, label, x + w / 2, ch.y + 18, 13, on ? c.white : c.text, 'center', 700);
+    x += w + ch.gap;
+  }
 }
 
 function overlay(ctx, cfg, title, sub) {
@@ -141,7 +172,7 @@ function overlay(ctx, cfg, title, sub) {
 /** 座り込み中の吹き出し */
 function drawSitBubble(ctx, game, cfg) {
   const { x, y } = game.cat;
-  const r = cfg.cat.radius * game.age.size;
+  const r = cfg.cat.radius * game.age.size * UI.catDrawScale;
   const sit = game.age.sit;
   ctx.fillStyle = UI.colors.bubble;
   ctx.beginPath();
@@ -222,9 +253,18 @@ function drawScene(ctx, game, cfg) {
   ctx.fillRect(0, height * 0.18, width, height * 0.82);
 
   const sitting = game.sit.sitting;
-  drawCat(ctx, game.cat, game.toy, { radius: cfg.cat.radius * game.age.size, age: game.ageKey, coat: game.coat, sitting });
+  const radius = cfg.cat.radius * game.age.size * UI.catDrawScale; // 見た目だけ大きく（当たり判定は変えない）
+  const playing = game.phase === 'play';
+  const lure = playing ? game.lure : null;
+  const mood = playing || game.phase === 'ready' ? game.mood ?? 0 : 1;
+  const lookAt = lure ?? game.toy;
+  drawCat(ctx, game.cat, { radius, age: game.ageKey, coat: game.coat, sitting, mood, time: game.time, lookAt });
   drawToy(ctx, game.toy, game.setup.toy, cfg);
   drawItems(ctx, game, cfg); // じゃらし・猫の上に描いて「物陰」「箱に入る」に見せる
+  if (playing) {
+    const marks = { lure, lureAge: game.time - game.lureSince, mood, matched: game.matched, sitting, time: game.time };
+    drawCatMarks(ctx, game.cat, radius, game.ageKey, marks);
+  }
   drawHud(ctx, game, cfg);
   if (sitting && game.phase === 'play') drawSitBubble(ctx, game, cfg);
 

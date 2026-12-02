@@ -58,18 +58,27 @@ export const SYNTH = {
   ui: (ctx, out) => tone(ctx, out, { f0: 1000, dur: 0.04, vol: 0.15 }),
   timeup: (ctx, out) => seq(ctx, out, [784, 659, 523], 0.14, { type: 'triangle', dur: 0.16, vol: 0.25 }),
   gameover: (ctx, out) => seq(ctx, out, [523, 440, 392, 523], 0.18, { type: 'triangle', dur: 0.2, vol: 0.25 }),
+  // 猫が障害物に気を取られた「！」
+  lure: (ctx, out) => seq(ctx, out, [1320, 1760], 0.07, { type: 'square', dur: 0.06, vol: 0.14 }),
+  // 猫の気分が上がった（level: 1〜3。上がるほど高い）
+  moodup: (ctx, out, { level = 1 } = {}) =>
+    seq(ctx, out, [523, 659, 784, 1047].map((f) => f * (1 + (level - 1) * 0.125)), 0.06, { type: 'triangle', dur: 0.1, vol: 0.2 }),
   record: (ctx, out) => seq(ctx, out, [523, 659, 784, 1047, 784, 1047], 0.1, { type: 'square', dur: 0.12, vol: 0.15 }),
 };
 
-// 仮BGM：ペンタトニックののんびりしたアルペジオ（8拍で1周）
+// 仮BGM：ペンタトニックのアルペジオ（8拍で1周）。猫の気分（0〜3）で速さと楽器の数が変わる
 const MELODY = [523, 587, 659, 784, 880, 784, 659, 587];
 const BASS = [131, 131, 196, 175];
 
-/** BGM の step 拍目を時刻 t に予約する */
-export function bgmStep(ctx, out, step, t, stepSec) {
-  tone(ctx, out, { type: 'triangle', f0: MELODY[step % MELODY.length], t, dur: stepSec * 0.8, vol: 0.5 });
-  if (step % 2 === 0) {
+/** BGM の step 拍目を時刻 t に予約する。mood: 0 たいくつ〜3 大興奮 */
+export function bgmStep(ctx, out, step, t, stepSec, mood = 1) {
+  const note = MELODY[step % MELODY.length];
+  tone(ctx, out, { type: 'triangle', f0: note, t, dur: stepSec * 0.8, vol: mood === 0 ? 0.35 : 0.5 });
+  const bassEvery = mood === 0 ? 4 : 2; // たいくつ：ベースはまばら
+  if (step % bassEvery === 0) {
     const bass = BASS[Math.floor(step / 2) % BASS.length];
     tone(ctx, out, { type: 'sine', f0: bass, t, dur: stepSec * 1.8, vol: 0.6 });
   }
+  if (mood >= 2) tone(ctx, out, { type: 'square', f0: 3000, t, dur: 0.02, vol: step % 2 ? 0.05 : 0.1 }); // わくわく：刻み
+  if (mood >= 3 && step % 2) tone(ctx, out, { type: 'square', f0: note * 2, t, dur: stepSec * 0.5, vol: 0.15 }); // 大興奮：高い合いの手
 }

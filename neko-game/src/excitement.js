@@ -228,3 +228,8 @@ export function updateExcitement(state, inp, dt, cfg = CONFIG.excitement) {
 export function catSpeed(baseSpeed, excitement, cfg = CONFIG.excitement) {
   return baseSpeed * Math.min(cfg.maxSpeedMul, 1 + excitement / cfg.max);
 }
+
+/** 猫の気分の段階 0〜3（表情・頭上のマーク・BGMの速さに使う） */
+export function moodLevel(excitement, levels = CONFIG.excitement.moodLevels) {
+  return levels.filter((v) => excitement >= v).length;
+}

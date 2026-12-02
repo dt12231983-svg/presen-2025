@@ -33,6 +33,8 @@ export function soundForEvent(e) {
     case 'appear':
     case 'sit':
     case 'ui':
+    case 'lure':
+    case 'moodup':
       return e.type;
     default:
       return null;
@@ -48,6 +50,8 @@ export function createAudio(storage = null, cfg = CONFIG.audio) {
   const buffers = new Map();
   let bgmNext = 0;
   let bgmIndex = 0;
+  let bgmMood = 1; // 猫の気分 0〜3（BGMの速さ・にぎやかさ）
+  let bgmSrc = null; // 本物のBGMファイルを流しているとき
 
   const gain = (v, to) => {
     const g = ctx.createGain();
@@ -70,8 +74,9 @@ export function createAudio(storage = null, cfg = CONFIG.audio) {
 
   function scheduleBgm() {
     while (bgmNext < ctx.currentTime + cfg.bgmLookaheadSec) {
-      bgmStep(ctx, bgm, bgmIndex++, bgmNext, cfg.bgmStepSec);
-      bgmNext += cfg.bgmStepSec;
+      const stepSec = cfg.bgmStepSec[bgmMood];
+      bgmStep(ctx, bgm, bgmIndex++, bgmNext, stepSec, bgmMood);
+      bgmNext += stepSec;
     }
   }
 
@@ -81,8 +86,10 @@ export function createAudio(storage = null, cfg = CONFIG.audio) {
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
+      src.playbackRate.value = cfg.bgmRate[bgmMood];
       src.connect(bgm);
       src.start();
+      bgmSrc = src;
       return;
     }
     bgmNext = ctx.currentTime + 0.1;
@@ -129,8 +136,16 @@ export function createAudio(storage = null, cfg = CONFIG.audio) {
     else ctx.resume();
   }
 
+  /** 猫の気分（0〜3）を BGM に反映する。毎フレーム呼んでよい */
+  function setMood(level) {
+    if (level === bgmMood) return;
+    bgmMood = level;
+    if (bgmSrc) bgmSrc.playbackRate.setTargetAtTime(cfg.bgmRate[level], ctx.currentTime, 0.3);
+  }
+
   return {
     unlock,
+    setMood,
     setPaused,
     toggleMute,
     isMuted: () => muted,

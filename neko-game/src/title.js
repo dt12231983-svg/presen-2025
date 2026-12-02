@@ -1,14 +1,14 @@
 // タイトル画面（猫の年齢と柄を選ぶ）の配置・当たり判定・描画
 import { CONFIG } from './config.js';
-import { drawCat } from './sprites.js';
+import { drawCat } from './catSprite.js';
 import { UI, text } from './ui.js';
 
 export const TITLE = {
   ageCard: { y: 190, w: 136, h: 196, gap: 12 },
   coatBtn: { y: 440, w: 100, h: 112, gap: 10 },
   start: { y: 600, w: 260, h: 64 },
-  previewCatR: 30,
-  coatCatR: 26,
+  previewCatR: 26,
+  coatCatR: 19,
 };
 
 /** ボタンの配置 [{ kind, key, x, y, w, h }] */
@@ -60,7 +60,7 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
       const age = cfg.ages[b.key];
       card(ctx, b, sel.age === b.key);
       const cat = { x: cx, y: b.y + 66, facing: 1 };
-      drawCat(ctx, cat, look, { radius: TITLE.previewCatR * age.size, age: b.key, coat: sel.coat, sitting: false });
+      drawCat(ctx, cat, { radius: TITLE.previewCatR * age.size, age: b.key, coat: sel.coat, mood: sel.age === b.key ? 2 : 1, time: game.time, lookAt: look });
       text(ctx, `${age.name}`, cx, b.y + 132, 20, c.text, 'center', 900);
       text(ctx, age.label, cx, b.y + 152, 13, c.sub, 'center', 700);
       text(ctx, age.desc, cx, b.y + 172, 11, c.sub, 'center', 500);
@@ -68,7 +68,7 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
     } else if (b.kind === 'coat') {
       card(ctx, b, sel.coat === b.key);
       const cat = { x: cx, y: b.y + 50, facing: 1 };
-      drawCat(ctx, cat, look, { radius: TITLE.coatCatR, age: sel.age, coat: b.key, sitting: false });
+      drawCat(ctx, cat, { radius: TITLE.coatCatR, age: sel.age, coat: b.key, mood: sel.coat === b.key ? 2 : 1, time: game.time, lookAt: look });
       text(ctx, cfg.coats[b.key].label, cx, b.y + 100, 14, c.text, 'center', 700);
     } else {
       ctx.fillStyle = c.gaugeHigh;

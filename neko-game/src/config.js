@@ -89,7 +89,8 @@ export const CONFIG = {
     meowIntervalSec: [3, 6], // 鳴き声の間隔（最小,最大）
     meowLevels: [34, 67], // 興奮度がこれ未満なら low、次の値未満なら mid、それ以上は high
     mutedKey: 'jarenyanko.muted',
-    bgmStepSec: 0.28, // 仮BGMの1音の長さ
+    bgmStepSec: [0.36, 0.28, 0.22, 0.17], // 仮BGMの1音の長さ（猫の気分 0〜3。興奮するほど速く）
+    bgmRate: [0.9, 1, 1.08, 1.16], // 本物のBGMファイルの再生速度（気分 0〜3）
     bgmLookaheadSec: 0.6, // 仮BGMを先読みで予約する長さ
     bgmTickMs: 100,
   },
@@ -148,6 +149,9 @@ export const CONFIG = {
     fatigueMin: 0.3, // 最低倍率
     fatigueRecoverPerSec: 2, // 一致していない間に「続けた時間」が戻る速さ
     maxSpeedMul: 2, // 猫の速さは最大2倍
+    // 猫の気分（表情・マーク・BGM）の段階：興奮度がこれ未満なら 0 たいくつ / 1 きになる / 2 わくわく / それ以上 3 大興奮
+    moodLevels: [25, 50, 75],
+    moodLabels: ['たいくつ', 'きになる', 'わくわく', '大興奮！'],
   },
 
   score: {
@@ -172,6 +176,7 @@ export const CONFIG = {
     spawnTries: 10,
     placeMinExcitement: 30, // この興奮度以上を保てているときだけ場所倍率
     focusByExcitement: 0.7, // 興奮度が高いほど誘惑に負けにくい（最大で引力を7割減）
+    lureAlertGapSec: 1.0, // 気を取られるのがこの秒数以上途切れたら、次は「！」を出し直す
     hide: { radiusRatio: 0.9, minHideSec: 0.4, holdSec: 0.8 }, // 物陰に隠れて出す
     types: {
       churu: { label: 'チュール', weight: 1, radius: 18, nearRadius: 90, placeMul: 2.0, pull: 0.9, attractRadius: 240, decayMul: 1, hides: false },

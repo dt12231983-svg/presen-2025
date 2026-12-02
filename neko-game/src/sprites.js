@@ -1,4 +1,4 @@
-// 猫・おもちゃ・アイテムの描画。assets/manifest.json に画像があればそれを、無ければ仮図形を描く
+// おもちゃ・アイテムの描画（猫は catSprite.js）。assets/manifest.json に画像があればそれを、無ければ仮図形を描く
 import { CONFIG } from './config.js';
 import { getImage } from './assets.js';
 
@@ -6,7 +6,7 @@ import { getImage } from './assets.js';
 export const IMAGE_SCALE = { cat: 2.6, toy: 3, item: 2.4 };
 
 /** 画像を中心合わせで描く。flip で左右反転（画像は右向きで用意する） */
-function drawImageAt(ctx, img, x, y, size, flip = false) {
+export function drawImageAt(ctx, img, x, y, size, flip = false) {
   const h = size;
   const w = (img.width / img.height) * size;
   ctx.save();
@@ -16,9 +16,6 @@ function drawImageAt(ctx, img, x, y, size, flip = false) {
   ctx.restore();
 }
 
-const DARK = '#2f2a27';
-const WHITE = '#fffaf2';
-const ORANGE = '#e8a65a';
 export const SPRITE_COLORS = {
   eye: '#2b2118',
   eyeWhite: '#ffffff',
@@ -40,94 +37,10 @@ export const SPRITE_COLORS = {
 };
 
 // 柄ごとの塗り分け
-const COATS = {
-  mike: { base: WHITE, ears: [ORANGE, DARK], tail: ORANGE, patches: [[ORANGE, -0.5, -0.5, 0.55], [DARK, 0.55, -0.35, 0.4]] },
-  white: { base: WHITE, ears: [WHITE, WHITE], tail: WHITE, patches: [] },
-  black: { base: DARK, ears: [DARK, DARK], tail: DARK, patches: [], eyeWhite: SPRITE_COLORS.eyeGold },
-  hachiware: { base: WHITE, ears: [DARK, DARK], tail: DARK, patches: [], hachi: DARK },
-};
-
-function circle(ctx, x, y, r) {
+export function circle(ctx, x, y, r) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-}
-
-/** 猫。opts: { radius, age, coat, sitting } */
-export function drawCat(ctx, cat, lookAt, opts) {
-  const key = `cat_${opts.age}_${opts.coat}`;
-  const img = (opts.sitting && getImage(`${key}_sit`)) || getImage(key);
-  if (img) return drawImageAt(ctx, img, cat.x, cat.y, opts.radius * IMAGE_SCALE.cat, cat.facing < 0);
-  const c = SPRITE_COLORS;
-  const coat = COATS[opts.coat] ?? COATS.mike;
-  const r = opts.radius;
-  ctx.save();
-  ctx.translate(cat.x, cat.y);
-  // しっぽ
-  ctx.strokeStyle = coat.tail;
-  ctx.lineWidth = r * 0.24;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-cat.facing * r * 0.8, r * 0.5);
-  ctx.quadraticCurveTo(-cat.facing * r * 1.6, r * 0.2, -cat.facing * r * 1.3, -r * 0.6);
-  ctx.stroke();
-  // 耳
-  [-1, 1].forEach((s, i) => {
-    ctx.fillStyle = coat.ears[i];
-    ctx.beginPath();
-    ctx.moveTo(s * r * 0.85, -r * 0.35);
-    ctx.lineTo(s * r * 0.65, -r * 1.25);
-    ctx.lineTo(s * r * 0.15, -r * 0.8);
-    ctx.fill();
-  });
-  // 顔と柄
-  ctx.fillStyle = coat.base;
-  circle(ctx, 0, 0, r);
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.clip();
-  for (const [color, px, py, pr] of coat.patches) {
-    ctx.fillStyle = color;
-    circle(ctx, px * r, py * r, pr * r);
-  }
-  if (coat.hachi) {
-    ctx.fillStyle = coat.hachi;
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.1, r * 0.25);
-    ctx.lineTo(0, -r * 0.55);
-    ctx.lineTo(r * 1.1, r * 0.25);
-    ctx.lineTo(r * 1.1, -r * 1.1);
-    ctx.lineTo(-r * 1.1, -r * 1.1);
-    ctx.fill();
-  }
-  ctx.restore();
-  ctx.strokeStyle = c.outline;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.stroke();
-  // 目（じゃらしを見る／座り込み中は閉じる）
-  const a = Math.atan2(lookAt.y - cat.y, lookAt.x - cat.x);
-  for (const s of [-1, 1]) {
-    const ex = s * r * 0.38;
-    const ey = -r * 0.1;
-    if (opts.sitting) {
-      ctx.strokeStyle = c.eye;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(ex, ey, r * 0.14, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-      continue;
-    }
-    ctx.fillStyle = coat.eyeWhite ?? c.eyeWhite;
-    circle(ctx, ex, ey, r * 0.22);
-    ctx.fillStyle = c.eye;
-    circle(ctx, ex + Math.cos(a) * r * 0.08, ey + Math.sin(a) * r * 0.08, r * 0.12);
-  }
-  ctx.fillStyle = c.pink;
-  circle(ctx, 0, r * 0.22, r * 0.09);
-  ctx.restore();
 }
 
 /** おもちゃ（ネズミ・ひも・じゃらし）。棒から垂れている */

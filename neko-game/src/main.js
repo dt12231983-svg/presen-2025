@@ -76,6 +76,8 @@ function frame(now) {
   if (!view.landscape) {
     update(game, dt, inp);
     audio.handle(game.events);
+    // 遊んでいる間は猫の気分で BGM が変わる。それ以外の画面はふつう（1）
+    audio.setMood(game.phase === 'play' ? game.mood : 1);
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
