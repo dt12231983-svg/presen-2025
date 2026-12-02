@@ -2,6 +2,7 @@
 import { CONFIG } from './config.js';
 import { evaluateMotion, createExcitement, updateExcitement, catSpeed } from './excitement.js';
 import { createCat, updateCat } from './cat.js';
+import { createScore, updateScore, finalizeRound } from './score.js';
 
 /** 得意な動かし方を1〜2個抽選 */
 export function pickFavorites(rng = Math.random, cfg = CONFIG) {
@@ -13,7 +14,7 @@ export function pickFavorites(rng = Math.random, cfg = CONFIG) {
 }
 
 export function createGame(rng = Math.random) {
-  const game = { rng, round: 0, time: 0 };
+  const game = { rng, round: 0, time: 0, totalScore: 0, lastResult: null };
   startRound(game);
   return game;
 }
@@ -29,6 +30,8 @@ export function startRound(game, cfg = CONFIG) {
   game.excitement = createExcitement(cfg.excitement);
   game.favorites = pickFavorites(game.rng, cfg);
   game.eval = null;
+  game.score = createScore();
+  game.lastResult = null;
   game.speed = game.cat.baseSpeed;
 }
 
@@ -94,9 +97,23 @@ export function update(game, dt, input, cfg = CONFIG) {
     cfg.excitement,
   );
   game.speed = catSpeed(game.cat.baseSpeed, game.excitement.value, cfg.excitement);
+  game.score = updateScore(
+    game.score,
+    {
+      excitement: game.excitement.value,
+      matched: game.eval.moving && game.eval.match >= cfg.excitement.matchThreshold,
+      placeMul: 1, // 場所倍率はステップ4
+      favoriteToy: false, // おもちゃの抽選はステップ5
+      basePointCap: game.age.basePointCap,
+    },
+    dt,
+    cfg.score,
+  );
 
   if (updateCat(game.cat, toy, game.speed, dt, cfg.cat, cfg.world)) {
     game.phase = 'caught';
     game.phaseTime = 0;
+    game.lastResult = finalizeRound(game.score, game.age.scoreMul);
+    game.totalScore += game.lastResult.roundScore;
   }
 }

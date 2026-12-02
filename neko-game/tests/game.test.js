@@ -41,3 +41,17 @@ test('放っておくと捕まってラウンド終了、タップで次ラウ�
   assert.equal(g.phase, 'ready');
   assert.ok(CONFIG.round.readySec > 0);
 });
+
+test('捕まるとラウンド得点が確定して合計に加算、次ラウンドで得点は0から', () => {
+  const g = createGame(() => 0.5);
+  for (let i = 0; i < 60 * 3; i++) update(g, 1 / 60, idle);
+  g.score.raw = 123.4; // 得点が入っている状態を作る
+  for (let i = 0; i < 60 * 20 && g.phase !== 'caught'; i++) update(g, 1 / 60, idle);
+  assert.equal(g.phase, 'caught');
+  assert.equal(g.lastResult.roundScore, Math.round(123.4 * g.age.scoreMul));
+  assert.equal(g.totalScore, g.lastResult.roundScore);
+  for (let i = 0; i < 60; i++) update(g, 1 / 60, idle);
+  update(g, 1 / 60, { ...idle, tapped: true });
+  assert.equal(g.score.raw, 0);
+  assert.equal(g.totalScore, Math.round(123.4 * g.age.scoreMul));
+});

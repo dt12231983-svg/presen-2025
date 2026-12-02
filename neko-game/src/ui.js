@@ -120,6 +120,15 @@ function drawHud(ctx, game, cfg) {
   const mul = game.speed / game.cat.baseSpeed;
   const fat = game.excitement.fatigue < 1 ? `　飽き ×${game.excitement.fatigue.toFixed(2)}` : '';
   text(ctx, `猫の速さ ×${mul.toFixed(2)}${fat}　ラウンド ${game.round}`, g.x, 122, 14, c.sub, 'left', 500);
+
+  // スコアとコンボ
+  const sc = game.score;
+  text(ctx, `${Math.floor(sc.raw)} 点`, cfg.world.width - g.x, 172, 30, c.text, 'right', 900);
+  text(ctx, `合計 ${game.totalScore}`, cfg.world.width - g.x, 194, 13, c.sub, 'right', 500);
+  if (sc.combo > 0) {
+    text(ctx, `${sc.combo} コンボ`, g.x, 168, 24, c.gaugeHigh, 'left', 900);
+    text(ctx, `×${sc.comboMul.toFixed(1)}`, g.x, 192, 16, c.gaugeHigh, 'left', 700);
+  }
 }
 
 function overlay(ctx, cfg, title, sub) {
@@ -143,5 +152,9 @@ export function draw(ctx, game, cfg = CONFIG) {
   drawHud(ctx, game, cfg);
 
   if (game.phase === 'ready') overlay(ctx, cfg, `ラウンド ${game.round}`, 'タップ・ドラッグでじゃらしを動かそう');
-  if (game.phase === 'caught') overlay(ctx, cfg, 'つかまえたにゃ！', 'ラウンド終了 — タップで次のラウンドへ');
+  if (game.phase === 'caught') {
+    const r = game.lastResult;
+    overlay(ctx, cfg, 'つかまえたにゃ！', `得点 ${r.roundScore}（最高 ${r.maxCombo} コンボ）／合計 ${game.totalScore}`);
+    text(ctx, 'タップで次のラウンドへ', width / 2, height * UI.overlayY + 66, 14, UI.colors.white, 'center', 500);
+  }
 }

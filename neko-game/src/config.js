@@ -23,7 +23,7 @@ export const CONFIG = {
 
   // 年齢ごとの補正（ステップ5で選択式にする。今は成猫固定）
   ages: {
-    adult: { name: 'ココ', label: '成猫', excitementMul: 1.0 },
+    adult: { name: 'ココ', label: '成猫', excitementMul: 1.0, scoreMul: 1.0, basePointCap: 100 },
   },
   defaultAge: 'adult',
 
@@ -81,5 +81,14 @@ export const CONFIG = {
     fatigueMin: 0.3, // 最低倍率
     fatigueRecoverPerSec: 2, // 一致していない間に「続けた時間」が戻る速さ
     maxSpeedMul: 2, // 猫の速さは最大2倍
+  },
+
+  score: {
+    pointPerExcitement: 1, // 基本点＝興奮度×この値（毎秒）
+    comboStepSec: 1, // 一致をこの秒数続けるごとにコンボ+1
+    comboMulStep: 0.2, // コンボ1つあたりの倍率上昇
+    comboMulMax: 3.0,
+    comboGraceSec: 0.3, // 一致が途切れてもこの秒数まではリセットしない
+    favoriteToyMul: 1.2,
   },
 };
