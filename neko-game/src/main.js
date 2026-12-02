@@ -29,6 +29,8 @@ resize();
 const toWorld = (cx, cy) => ({ x: (cx - view.ox) / view.scale, y: (cy - view.oy) / view.scale });
 const input = createInput(canvas, toWorld);
 const game = createGame();
+// 調整用：URLに ?debug を付けると window.__game から状態を見られる
+if (new URLSearchParams(location.search).has('debug')) window.__game = game;
 
 let last = performance.now();
 function frame(now) {

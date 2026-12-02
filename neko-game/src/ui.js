@@ -18,7 +18,16 @@ export const UI = {
     gaugeHigh: '#ef5b5b',
     overlay: 'rgba(61, 44, 30, 0.55)',
     white: '#ffffff',
+    churu: '#b07ad8',
+    churuCap: '#f2d15c',
+    box: '#c99a63',
+    boxDark: '#9c7344',
+    scratcher: '#d9c39a',
+    scratcherLine: '#a88a5c',
+    warn: '#ef5b5b',
+    place: '#3fa66b',
   },
+  blinkHz: 6, // 消える前・予告の点滅の速さ
   font: '"Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif',
   gauge: { x: 24, y: 24, w: 432, h: 22 },
   overlayY: 0.8, // 帯の中心（画面の高さに対する割合）
@@ -96,6 +105,75 @@ function drawToy(ctx, toy, cfg) {
   }
 }
 
+function drawItemShape(ctx, it, cfg) {
+  const c = UI.colors;
+  const r = cfg.items.types[it.type].radius;
+  ctx.save();
+  ctx.translate(it.x, it.y);
+  if (it.type === 'churu') {
+    ctx.rotate(-0.4);
+    ctx.fillStyle = c.churu;
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.5, -r, r, r * 2, r * 0.3);
+    ctx.fill();
+    ctx.fillStyle = c.churuCap;
+    ctx.fillRect(-r * 0.5, -r, r, r * 0.4);
+  } else if (it.type === 'box') {
+    ctx.fillStyle = c.boxDark;
+    ctx.fillRect(-r, -r * 0.9, r * 2, r * 0.3); // 開いたふた
+    ctx.fillStyle = c.box;
+    ctx.fillRect(-r, -r * 0.6, r * 2, r * 1.6);
+    ctx.strokeStyle = c.boxDark;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-r, -r * 0.6, r * 2, r * 1.6);
+  } else {
+    ctx.fillStyle = c.scratcher;
+    ctx.fillRect(-r * 0.6, -r, r * 1.2, r * 2);
+    ctx.strokeStyle = c.scratcherLine;
+    ctx.lineWidth = 2;
+    for (let y = -r + 6; y < r; y += 7) {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.6, y);
+      ctx.lineTo(r * 0.6, y);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawItems(ctx, game, cfg) {
+  const c = UI.colors;
+  const blinkOn = Math.sin(game.time * Math.PI * 2 * UI.blinkHz) > 0;
+  for (const it of game.items.list) {
+    const t = cfg.items.types[it.type];
+    if (it.phase === 'warn') {
+      // 予告：点滅する円と「！」
+      ctx.globalAlpha = blinkOn ? 0.9 : 0.4;
+      ctx.strokeStyle = c.warn;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(it.x, it.y, t.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      text(ctx, '！', it.x, it.y + 9, 26, c.warn, 'center', 900);
+      text(ctx, t.label, it.x, it.y + t.radius + 26, 12, c.warn, 'center', 700);
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    if (it.life - it.age < cfg.items.blinkSec && !blinkOn) ctx.globalAlpha = 0.35;
+    if (game.near?.id === it.id) {
+      ctx.strokeStyle = game.placeMul > 1 ? c.place : c.sub;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(it.x, it.y, t.nearRadius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    drawItemShape(ctx, it, cfg);
+    ctx.globalAlpha = 1;
+  }
+}
+
 function drawHud(ctx, game, cfg) {
   const c = UI.colors;
   const g = UI.gauge;
@@ -123,12 +201,19 @@ function drawHud(ctx, game, cfg) {
 
   // スコアとコンボ
   const sc = game.score;
-  text(ctx, `${Math.floor(sc.raw)} 点`, cfg.world.width - g.x, 172, 30, c.text, 'right', 900);
+  text(ctx, `${Math.round(sc.raw)} 点`, cfg.world.width - g.x, 172, 30, c.text, 'right', 900);
   text(ctx, `合計 ${game.totalScore}`, cfg.world.width - g.x, 194, 13, c.sub, 'right', 500);
   if (sc.combo > 0) {
     text(ctx, `${sc.combo} コンボ`, g.x, 168, 24, c.gaugeHigh, 'left', 900);
     text(ctx, `×${sc.comboMul.toFixed(1)}`, g.x, 192, 16, c.gaugeHigh, 'left', 700);
   }
+
+  // 場所倍率・誘惑・物陰
+  const types = cfg.items.types;
+  if (game.placeMul > 1) text(ctx, `場所 ×${game.placeMul.toFixed(1)}（${types[game.near.type].label}）`, g.x, 218, 15, c.place);
+  else if (game.near) text(ctx, `${types[game.near.type].label}の近く（興奮を保つと倍率）`, g.x, 218, 13, c.sub, 'left', 500);
+  if (game.hide.hidden) text(ctx, 'じゃらしを隠し中…', cfg.world.width - g.x, 218, 13, c.sub, 'right', 500);
+  else if (game.lure) text(ctx, `${types[game.lure.type].label}が気になる…`, cfg.world.width - g.x, 218, 13, c.sub, 'right', 500);
 }
 
 function overlay(ctx, cfg, title, sub) {
@@ -149,6 +234,7 @@ export function draw(ctx, game, cfg = CONFIG) {
 
   drawCat(ctx, game.cat, game.toy, cfg);
   drawToy(ctx, game.toy, cfg);
+  drawItems(ctx, game, cfg); // じゃらし・猫の上に描いて「物陰」「箱に入る」に見せる
   drawHud(ctx, game, cfg);
 
   if (game.phase === 'ready') overlay(ctx, cfg, `ラウンド ${game.round}`, 'タップ・ドラッグでじゃらしを動かそう');

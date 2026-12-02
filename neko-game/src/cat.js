@@ -6,7 +6,12 @@ export function createCat(rng = Math.random, cfg = CONFIG.cat) {
   return { x: cfg.startX, y: cfg.startY, vx: 0, vy: 0, baseSpeed: cfg.baseSpeed * (1 + jitter), facing: 1 };
 }
 
-/** 猫を target へ向けて dt 秒動かす。捕まえたら true */
+/** 猫がじゃらしを捕まえたか */
+export function catches(cat, toy, cfg = CONFIG.cat) {
+  return Math.hypot(toy.x - cat.x, toy.y - cat.y) <= cfg.catchDistance;
+}
+
+/** 猫を target へ向けて dt 秒動かす。target に届いたら true（捕獲判定は catches） */
 export function updateCat(cat, target, speed, dt, cfg = CONFIG.cat, world = CONFIG.world) {
   const dx = target.x - cat.x;
   const dy = target.y - cat.y;

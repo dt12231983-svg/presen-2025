@@ -55,8 +55,8 @@ export const CONFIG = {
     drag: { minSpeed: 60, maxSpeed: 260, minStraightness: 0.85, maxSpeedCv: 0.45, minMovingRatio: 0.8 },
   },
 
-  // 抽選対象の動かし方（「物陰」は障害物が入るステップ4から）
-  availablePatterns: ['zigzag', 'stopBurst', 'circle', 'shake', 'drag'],
+  // 抽選対象の動かし方
+  availablePatterns: ['zigzag', 'stopBurst', 'circle', 'shake', 'drag', 'hide'],
 
   patternLabels: {
     zigzag: 'ジグザグ',
@@ -90,5 +90,26 @@ export const CONFIG = {
     comboMulMax: 3.0,
     comboGraceSec: 0.3, // 一致が途切れてもこの秒数まではリセットしない
     favoriteToyMul: 1.2,
+  },
+
+  // チュール・障害物
+  items: {
+    firstSpawnSec: [2, 4], // ラウンド開始から最初の出現まで（最小,最大）
+    spawnIntervalSec: [3, 6], // 次の出現まで
+    lifeSec: [6, 10], // 出ている時間
+    warnSec: 1.5, // 出現前の予告
+    blinkSec: 1.5, // 消える前に点滅する時間
+    maxCount: 2, // 同時に出る数（予告中を含む）
+    area: { minX: 60, maxX: 420, minY: 240, maxY: 720 },
+    minGap: 120, // 猫・じゃらし・他の要素との最低距離
+    spawnTries: 10,
+    placeMinExcitement: 30, // この興奮度以上を保てているときだけ場所倍率
+    focusByExcitement: 0.7, // 興奮度が高いほど誘惑に負けにくい（最大で引力を7割減）
+    hide: { radiusRatio: 0.9, minHideSec: 0.4, holdSec: 0.8 }, // 物陰に隠れて出す
+    types: {
+      churu: { label: 'チュール', weight: 1, radius: 18, nearRadius: 90, placeMul: 2.0, pull: 0.9, attractRadius: 240, decayMul: 1, hides: false },
+      box: { label: '段ボール', weight: 1, radius: 42, nearRadius: 100, placeMul: 1.8, pull: 0.7, attractRadius: 170, decayMul: 2.0, hides: true },
+      scratcher: { label: '爪とぎ', weight: 1, radius: 30, nearRadius: 90, placeMul: 1.3, pull: 0.5, attractRadius: 150, decayMul: 1.5, hides: true },
+    },
   },
 };

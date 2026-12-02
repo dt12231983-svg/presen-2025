@@ -1,8 +1,9 @@
-// ゲームの進行（ラウンド・じゃらし・猫・興奮度）。描画は ui.js
+// ゲームの進行（ラウンド・じゃらし・猫・興奮度・スコア・アイテム）。描画は ui.js
 import { CONFIG } from './config.js';
 import { evaluateMotion, createExcitement, updateExcitement, catSpeed } from './excitement.js';
-import { createCat, updateCat } from './cat.js';
+import { createCat, updateCat, catches } from './cat.js';
 import { createScore, updateScore, finalizeRound } from './score.js';
+import { createItemState, updateItems, nearestItem, placeMultiplier, catTarget, createHide, updateHide } from './items.js';
 
 /** 得意な動かし方を1〜2個抽選 */
 export function pickFavorites(rng = Math.random, cfg = CONFIG) {
@@ -31,6 +32,11 @@ export function startRound(game, cfg = CONFIG) {
   game.favorites = pickFavorites(game.rng, cfg);
   game.eval = null;
   game.score = createScore();
+  game.items = createItemState(game.rng, cfg.items);
+  game.hide = createHide();
+  game.near = null; // じゃらしの近くの要素
+  game.placeMul = 1;
+  game.lure = null; // 猫が気を取られている要素
   game.lastResult = null;
   game.speed = game.cat.baseSpeed;
 }
@@ -82,7 +88,11 @@ export function update(game, dt, input, cfg = CONFIG) {
     return;
   }
 
-  game.eval = evaluateMotion(game.samples, game.time, game.favorites, cfg);
+  game.items = updateItems(game.items, dt, game.rng, [game.cat, toy], cfg.items);
+  const items = game.items.list;
+  game.hide = updateHide(game.hide, toy, items, dt, cfg.items, cfg.patterns.soft);
+  game.near = nearestItem(toy, items, cfg.items);
+  game.eval = evaluateMotion(game.samples, game.time, game.favorites, cfg, { hide: game.hide.score });
   game.excitement = updateExcitement(
     game.excitement,
     {
@@ -91,26 +101,33 @@ export function update(game, dt, input, cfg = CONFIG) {
       dominant: game.eval.dominant,
       favoriteToy: false, // おもちゃの抽選はステップ5
       ageMul: game.age.excitementMul,
-      nearObstacle: false, // 障害物はステップ4
+      decayMul: game.near ? cfg.items.types[game.near.type].decayMul : 1,
+      paused: game.hide.hidden,
     },
     dt,
     cfg.excitement,
   );
   game.speed = catSpeed(game.cat.baseSpeed, game.excitement.value, cfg.excitement);
+  const matched = game.eval.moving && game.eval.match >= cfg.excitement.matchThreshold;
+  game.placeMul = placeMultiplier(game.near, { excitement: game.excitement.value, matched }, cfg.items);
   game.score = updateScore(
     game.score,
     {
       excitement: game.excitement.value,
-      matched: game.eval.moving && game.eval.match >= cfg.excitement.matchThreshold,
-      placeMul: 1, // 場所倍率はステップ4
+      matched,
+      placeMul: game.placeMul,
       favoriteToy: false, // おもちゃの抽選はステップ5
       basePointCap: game.age.basePointCap,
+      paused: game.hide.hidden,
     },
     dt,
     cfg.score,
   );
 
-  if (updateCat(game.cat, toy, game.speed, dt, cfg.cat, cfg.world)) {
+  const target = catTarget(game.cat, toy, items, game.excitement.value / cfg.excitement.max, cfg.items);
+  game.lure = target.lure;
+  updateCat(game.cat, target, game.speed, dt, cfg.cat, cfg.world);
+  if (catches(game.cat, toy, cfg.cat)) {
     game.phase = 'caught';
     game.phaseTime = 0;
     game.lastResult = finalizeRound(game.score, game.age.scoreMul);

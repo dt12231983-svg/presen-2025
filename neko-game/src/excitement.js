@@ -156,7 +156,7 @@ export function scorePatterns(m, cfg = CONFIG.patterns) {
       atLeast(m.straightness, d.minStraightness, s) *
       atMost(m.speedCv, d.maxSpeedCv, s) *
       atLeast(m.movingRatio, d.minMovingRatio, s),
-    hide: 0, // 障害物（ステップ4）で実装
+    hide: 0, // 物陰は障害物の情報が要るので items.js の updateHide で計算し、extra で渡す
   };
 }
 
@@ -175,9 +175,9 @@ export function matchFavorites(scores, favorites) {
 }
 
 /** 記録から「動いているか・一致度・一番合っている動き」をまとめて出す */
-export function evaluateMotion(samples, now, favorites, cfg = CONFIG) {
+export function evaluateMotion(samples, now, favorites, cfg = CONFIG, extra = {}) {
   const metrics = analyzeMotion(samples, now, cfg.motion);
-  const scores = scorePatterns(metrics, cfg.patterns);
+  const scores = { ...scorePatterns(metrics, cfg.patterns), ...extra };
   const { match, best } = matchFavorites(scores, favorites);
   const moving = metrics.recentSpeed >= cfg.motion.stillSpeed;
   return { metrics, scores, match, dominant: match >= cfg.excitement.matchThreshold ? best : null, moving };
@@ -195,7 +195,8 @@ export function fatigueFactor(sameSec, cfg = CONFIG.excitement) {
 
 /**
  * 興奮度を dt 秒ぶん進める。
- * inp: { moving, match, dominant, favoriteToy, ageMul, nearObstacle }
+ * inp: { moving, match, dominant, favoriteToy, ageMul, nearObstacle, decayMul, paused }
+ * paused: じゃらしを物陰に隠している間は増減しない
  */
 export function updateExcitement(state, inp, dt, cfg = CONFIG.excitement) {
   let { dominant, sameSec } = state;
@@ -207,12 +208,13 @@ export function updateExcitement(state, inp, dt, cfg = CONFIG.excitement) {
 
   const fatigue = fatigueFactor(sameSec, cfg);
   let delta;
-  if (!inp.moving) delta = -cfg.idleDecay;
+  if (inp.paused) delta = 0;
+  else if (!inp.moving) delta = -cfg.idleDecay;
   else if (inp.match >= cfg.matchThreshold) {
     const toyMul = inp.favoriteToy ? cfg.favoriteToyMul : 1;
     delta = inp.match * cfg.gainPerMatch * toyMul * (inp.ageMul ?? 1) * fatigue;
   } else delta = -cfg.boredDecay;
-  if (delta < 0 && inp.nearObstacle) delta *= cfg.obstacleDecayMul;
+  if (delta < 0) delta *= inp.decayMul ?? (inp.nearObstacle ? cfg.obstacleDecayMul : 1);
 
   const value = clamp(state.value + delta * dt, 0, cfg.max);
   return { value, dominant, sameSec, fatigue, delta };

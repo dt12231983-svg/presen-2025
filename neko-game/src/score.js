@@ -17,11 +17,14 @@ export function basePoint(excitement, cap = Infinity, cfg = CONFIG.score) {
 
 /**
  * dt 秒ぶん得点とコンボを進める。
- * inp: { excitement, matched, placeMul, favoriteToy, basePointCap }
+ * inp: { excitement, matched, placeMul, favoriteToy, basePointCap, paused }
+ * paused: じゃらしを物陰に隠している間はコンボを止めておく
  */
 export function updateScore(state, inp, dt, cfg = CONFIG.score) {
   let { comboSec, missSec } = state;
-  if (inp.matched) {
+  if (inp.paused) {
+    // 物陰に隠している間はコンボを据え置く
+  } else if (inp.matched) {
     missSec = 0;
     comboSec += dt;
   } else {
