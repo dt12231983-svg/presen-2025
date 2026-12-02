@@ -1,0 +1,47 @@
+// Pointer Events でタップとドラッグを共通処理する
+import { CONFIG } from './config.js';
+
+/**
+ * toWorld: (clientX, clientY) => {x, y}  画面座標→ゲーム内座標
+ * 返り値 read() は { target, dragging, tapped } を返し、tapped はリセットされる
+ */
+export function createInput(canvas, toWorld, cfg = CONFIG) {
+  const state = { target: null, dragging: false, tapped: false, pointerId: null };
+
+  const clampToWorld = (p) => ({
+    x: Math.max(0, Math.min(cfg.world.width, p.x)),
+    y: Math.max(0, Math.min(cfg.world.height, p.y)),
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    state.pointerId = e.pointerId;
+    canvas.setPointerCapture?.(e.pointerId);
+    state.target = clampToWorld(toWorld(e.clientX, e.clientY));
+    state.dragging = false; // タップ：その位置へ移動
+    state.tapped = true;
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (state.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    state.target = clampToWorld(toWorld(e.clientX, e.clientY));
+    state.dragging = true; // ドラッグ：指に合わせて引きずる
+  });
+
+  const end = (e) => {
+    if (state.pointerId !== e.pointerId) return;
+    state.pointerId = null;
+    state.dragging = false;
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+
+  return {
+    read() {
+      const out = { target: state.target, dragging: state.dragging, tapped: state.tapped };
+      state.tapped = false;
+      return out;
+    },
+  };
+}
