@@ -23,7 +23,7 @@
 - [ ] 「あそぶ」「次のラウンドへ」を押したとき、じゃらしがその位置へ飛ばない
 
 ### 画面
-- [ ] ノッチ・ホームバーの下に、スタミナ表示やミュートボタンが隠れない
+- [ ] ノッチ・ホームバーの下に、残り時間のバーやミュート・白旗・✨ボタンが隠れない
 - [ ] 文字なしでも分かる：得意な動きの絵・❤️ゲージ・🐢🐇メーター・💤の吹き出し・操作説明の絵
 - [ ] 絵文字がその機種で表示される（□にならない）
 - [ ] 猫の表情・頭上のマーク（…→♪→♥）で興奮度の変化が分かる
@@ -58,7 +58,8 @@
 | 同じ動きですぐ飽きられる | `excitement.fatigueGraceSec` / `fatigueDecayPerSec` |
 | 老猫がすぐ座る | 老猫の `sit.minSpeed` / `maxSpeed`（範囲）、`outSec`（座るまで）、`recoverSec`（復帰まで） |
 | アイテムが邪魔／少ない | `items.spawnIntervalSec` / `lifeSec` / 各アイテムの `pull` |
-| 1ゲームが長い／短い | `stamina.totalSec`、`stamina.caughtPenaltySec` |
+| 1ゲームが長い／短い | `round.sec`（1ラウンドの秒数）、`round.count`（ラウンド数） |
+| 必殺技が強すぎる／弱すぎる | `special.chargeSec`、`special.invisibleSec`、`special.minMood` |
 | 点が伸びすぎ／伸びない | `score.pointPerExcitement`、`score.comboMulStep` |
 | 高得点の台詞が出すぎ／出なさすぎ | 年齢ごとの `highScore.round` / `highScore.game` |
 | 文字が小さい | src/ui.js の `text(...)` の文字サイズ |
