@@ -35,6 +35,7 @@ export const CONFIG = {
     doubleTapDist: 70,
     longPressSec: 0.35, // 指を止めてこの秒数押し続ける → その場で小刻みにゆらす
     longPressMove: 14, // これ以上動いたら長押しではなくドラッグ
+    holdReleaseLockSec: 0.4, // 長押しをやめたあと、じゃらしを動かせない時間
   },
 
   toy: {

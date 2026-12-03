@@ -80,6 +80,8 @@ export function startRound(game, cfg = CONFIG) {
   game.timeLeft = cfg.round.sec; // このラウンドの残り時間
   game.special = createSpecial();
   game.countShown = null; // カウントダウンで最後に出した数
+  game.toyLockT = 0; // 長押しをやめた直後の、じゃらしを動かせない残り時間
+  game.wasHolding = false;
   game.waitInput = true; // ラウンド開始のタップ位置にじゃらしが飛ばないよう、次の操作まで待つ
   game.toy = createToy(cfg);
   game.camX = centerCamera((game.toy.x + game.cats[hard ? 1 : 0].x) / 2, cfg);
@@ -141,7 +143,12 @@ export function update(game, dt, input, cfg = CONFIG) {
   const toy = game.toy;
   if (game.waitInput && (input.tapped || input.dragging)) game.waitInput = false;
   game.yankedNow = false;
-  if (!game.waitInput) {
+  // 長押しをやめた直後は少しの間じゃらしを動かせない
+  if (game.wasHolding && !input.holding) game.toyLockT = cfg.control.holdReleaseLockSec;
+  game.wasHolding = !!input.holding;
+  game.toyLockT = Math.max(0, (game.toyLockT ?? 0) - dt);
+  const locked = game.toyLockT > 0;
+  if (!game.waitInput && !locked) {
     if (input.target && (input.tapped || input.dragging)) {
       setToyTarget(toy, controlToField(input.target, game.camX, cfg), input.dragging, cfg);
     }

@@ -70,7 +70,7 @@ export function updatePlay(game, dt, cfg = CONFIG) {
   // 老猫の座り込み（猫ごと）。全員座り込んだら興奮度が下がり、得点は入らない
   for (const cat of cats) {
     const was = cat.sit.sitting;
-    cat.sit = updateSit(cat.sit, game.eval.metrics.avgSpeed, dt, cat.age.sit, game.hide.hidden);
+    cat.sit = updateSit(cat.sit, game.eval.metrics.avgSpeed, dt, cat.age.sit, game.hide.hidden, toy.shaking);
     if (cat.sit.sitting && !was) emit(game, 'sit');
   }
   const allSitting = cats.every((c) => c.sit.sitting);

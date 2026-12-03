@@ -17,7 +17,8 @@ export function drawSpeedMeter(ctx, game, cfg) {
   if (!cat) return;
   const sit = cat.age.sit;
   const m = METER;
-  const v = game.eval?.metrics.avgSpeed ?? 0;
+  // 長押しでゆらしている間は「ちょうどいい」（緑のまん中）
+  const v = game.toy.shaking ? (sit.minSpeed + sit.maxSpeed) / 2 : game.eval?.metrics.avgSpeed ?? 0;
   const zone = speedZone(v, sit);
   const sx = (s) => m.x + (m.w * Math.min(s, m.maxSpeed)) / m.maxSpeed;
   const c = UI.colors;

@@ -88,9 +88,10 @@ export function createSit() {
  * 老猫の座り込み。sitCfg が null の猫は座らない。
  * toySpeed: 直近1秒のじゃらしの平均速さ。paused（物陰に隠している間）は判定を止める。
  */
-export function updateSit(state, toySpeed, dt, sitCfg, paused = false) {
+export function updateSit(state, toySpeed, dt, sitCfg, paused = false, comfy = false) {
   if (!sitCfg || paused) return state;
-  const inRange = toySpeed >= sitCfg.minSpeed && toySpeed <= sitCfg.maxSpeed;
+  // comfy: 長押しで小刻みにゆらしている間は「ちょうどいい」扱い（寝ない）
+  const inRange = comfy || (toySpeed >= sitCfg.minSpeed && toySpeed <= sitCfg.maxSpeed);
   let { sitting, outSec, inSec } = state;
   if (sitting) {
     inSec = inRange ? inSec + dt : 0;

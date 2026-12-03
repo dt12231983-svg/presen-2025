@@ -5,10 +5,10 @@ import { CONFIG } from '../src/config.js';
 import { platforms, groundBelow, controlToField, fieldToControl, updateCamera } from '../src/field.js';
 import { createToy, startYank, updateToy } from '../src/toy.js';
 import { isDoubleTap, isLongPress } from '../src/input.js';
-import { createCat, stepCat, catches, speedZone } from '../src/cat.js';
+import { createCat, stepCat, catches, speedZone, createSit, updateSit } from '../src/cat.js';
 import { thinkCat, pounce } from '../src/catAI.js';
 import { createGame, update } from '../src/game.js';
-import { putCatOnToy } from './helpers.js';
+import { putCatOnToy, keepCatAway } from './helpers.js';
 
 const F = CONFIG.field;
 const DT = 1 / 60;
@@ -157,4 +157,45 @@ test('老猫のスピードメーター：おそい／ちょうどいい／は�
   assert.equal(speedZone(sit.minSpeed - 1, sit), 'slow');
   assert.equal(speedZone((sit.minSpeed + sit.maxSpeed) / 2, sit), 'ok');
   assert.equal(speedZone(sit.maxSpeed + 1, sit), 'fast');
+});
+
+test('長押しでゆらしている間は老猫が寝ない', () => {
+  const sit = CONFIG.ages.senior.sit;
+  let s = createSit();
+  s = updateSit(s, 0, sit.outSec + 1, sit, false, true);
+  assert.equal(s.sitting, false, 'ゆらし中は遅くても寝ない');
+  s = updateSit(s, 0, sit.outSec + 0.1, sit);
+  assert.equal(s.sitting, true, 'やめて遅いままなら寝る');
+  const g = createGame(() => 0.5, { age: 'senior', coat: 'white' });
+  for (let i = 0; i < (CONFIG.round.readySec + 0.1) / DT; i++) update(g, DT, idle);
+  g.waitInput = false;
+  for (let i = 0; i < 60 * (sit.outSec + 2); i++) {
+    keepCatAway(g);
+    update(g, DT, { ...idle, holding: true, down: true });
+  }
+  assert.equal(g.cat.sit.sitting, false);
+});
+
+test('長押しをやめた直後は、少しの間じゃらしを動かせない', () => {
+  const g = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
+  for (let i = 0; i < (CONFIG.round.readySec + 0.1) / DT; i++) update(g, DT, idle);
+  g.waitInput = false;
+  for (let i = 0; i < 30; i++) {
+    keepCatAway(g);
+    update(g, DT, { ...idle, holding: true, down: true });
+  }
+  const bx = g.toy.bx;
+  const far = { x: 50, y: 200 };
+  keepCatAway(g);
+  update(g, DT, { ...idle, target: far, tapped: true });
+  for (let i = 0; i < 10; i++) {
+    keepCatAway(g);
+    update(g, DT, { ...idle, target: far, dragging: true, down: true });
+  }
+  assert.equal(g.toy.bx, bx, 'やめた直後は動かない');
+  for (let i = 0; i < CONFIG.control.holdReleaseLockSec / DT + 10; i++) {
+    keepCatAway(g);
+    update(g, DT, { ...idle, target: far, dragging: true, down: true });
+  }
+  assert.notEqual(g.toy.bx, bx, 'しばらくすると動く');
 });
