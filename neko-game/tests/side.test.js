@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { platforms, groundBelow, controlToField, fieldToControl, updateCamera } from '../src/field.js';
-import { createToy, startYank, updateToy, yankLift } from '../src/toy.js';
+import { createToy, startYank, updateToy } from '../src/toy.js';
 import { isDoubleTap, isLongPress } from '../src/input.js';
 import { createCat, stepCat, catches, speedZone } from '../src/cat.js';
 import { thinkCat, pounce } from '../src/catAI.js';
@@ -43,18 +43,20 @@ test('ダブルタップと長押しの判定', () => {
   assert.equal(isLongPress(null, 10, false), false, '離している');
 });
 
-test('引き上げ：一瞬上がって戻る／長押し：その場で小刻みにゆれる', () => {
+test('ダブルタップ：引き上げ→もう一度で床に下ろす／長押し：その場で小刻みにゆれる', () => {
   const toy = createToy();
-  assert.ok(startYank(toy));
-  assert.equal(startYank(toy), false, '引き上げ中はもう一度できない');
-  let top = toy.by;
-  for (let i = 0; i < 40; i++) {
-    updateToy(toy, DT, false);
-    top = Math.min(top, toy.y);
-  }
-  assert.ok(toy.by - top > CONFIG.toy.yank.height * 0.9, '高く上がる');
-  assert.equal(toy.y, toy.by, '戻る');
-  assert.equal(yankLift(-1), 0);
+  const run = (n) => {
+    for (let i = 0; i < n; i++) updateToy(toy, DT, false);
+  };
+  assert.equal(startYank(toy), 'up');
+  assert.equal(startYank(toy), null, '続けて押しすぎは無視');
+  run(60);
+  assert.equal(toy.y, CONFIG.toy.yank.topY, '上まで上がって止まる');
+  assert.equal(startYank(toy), 'down');
+  run(60);
+  assert.equal(toy.y, CONFIG.field.floorY - CONFIG.toy.radius, '床に下りる');
+  run(40);
+  assert.equal(startYank(toy), 'up', 'また上げられる');
   const xs = [];
   for (let i = 0; i < 60; i++) {
     updateToy(toy, DT, true);

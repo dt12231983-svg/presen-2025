@@ -28,6 +28,8 @@ export function soundForEvent(e) {
       return e.newRecord ? 'record' : 'gameover';
     case 'jump':
       return 'pounce';
+    case 'drop':
+      return 'ui';
     case 'catch':
     case 'timeup':
     case 'combo':

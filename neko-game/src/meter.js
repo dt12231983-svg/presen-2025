@@ -2,10 +2,11 @@
 import { UI, text } from './ui.js';
 import { SCENE, sitBubbleAnchor } from './scene.js';
 import { speedZone } from './cat.js';
+import { emoji, drawMiniMeter } from './icons.js';
 
-export const METER = { y: 140, h: 14, x: 150, w: 306, maxSpeed: 500 };
+export const METER = { y: 142, h: 16, x: 64, w: 352, maxSpeed: 500 };
 
-const ZONE_TEXT = { slow: 'おそい…もっと速く', ok: 'ちょうどいい♪', fast: 'はやい！ゆっくり' };
+const ZONE_EMOJI = { slow: '🐢', ok: '👍', fast: '🐇' };
 
 /**
  * 老猫がいるときだけ：じゃらしの速さの針と、緑の「ちょうどいい」範囲。
@@ -21,15 +22,16 @@ export function drawSpeedMeter(ctx, game, cfg) {
   const sx = (s) => m.x + (m.w * Math.min(s, m.maxSpeed)) / m.maxSpeed;
   const c = UI.colors;
   ctx.fillStyle = 'rgba(253, 246, 236, 0.85)';
-  ctx.fillRect(0, m.y - 8, cfg.world.width, m.h + 24);
-  text(ctx, `${cat.age.name}の好きな速さ`, UI.gauge.x, m.y + 12, 12, c.text, 'left', 700);
+  ctx.fillRect(0, m.y - 8, cfg.world.width, m.h + 44);
+  emoji(ctx, '🐢', m.x - 22, m.y + m.h / 2, 22);
+  emoji(ctx, '🐇', m.x + m.w + 22, m.y + m.h / 2, 22);
   ctx.fillStyle = SCENE.colors.zone.slow;
   ctx.fillRect(m.x, m.y, m.w, m.h);
   ctx.fillStyle = SCENE.colors.zone.fast;
   ctx.fillRect(sx(sit.maxSpeed), m.y, m.x + m.w - sx(sit.maxSpeed), m.h);
   ctx.fillStyle = SCENE.colors.zone.ok;
   ctx.fillRect(sx(sit.minSpeed), m.y, sx(sit.maxSpeed) - sx(sit.minSpeed), m.h);
-  text(ctx, 'ここ！', (sx(sit.minSpeed) + sx(sit.maxSpeed)) / 2, m.y + 11, 11, c.white, 'center', 900);
+  text(ctx, '♥', (sx(sit.minSpeed) + sx(sit.maxSpeed)) / 2, m.y + 13, 14, c.white, 'center', 900);
   // 針（座り込みが近いほど赤く点滅）
   const danger = cat.sit.sitting ? 1 : Math.min(1, cat.sit.outSec / sit.outSec);
   const blink = danger > 0.5 && Math.sin(game.time * 20) > 0;
@@ -41,8 +43,7 @@ export function drawSpeedMeter(ctx, game, cfg) {
   ctx.lineTo(nx + 7, m.y + m.h + 12);
   ctx.fill();
   ctx.fillRect(nx - 1.5, m.y - 3, 3, m.h + 6);
-  const col = zone === 'ok' ? c.place : c.warn;
-  text(ctx, ZONE_TEXT[zone], cfg.world.width - UI.gauge.x, m.y + m.h + 14, 12, col, 'right', 900);
+  emoji(ctx, ZONE_EMOJI[zone], nx, m.y + m.h + 24, 16);
 }
 
 /** 座り込み中の吹き出し（復帰までの進み具合つき） */
@@ -53,14 +54,14 @@ export function drawSitBubbles(ctx, game, cfg) {
     const sit = cat.age.sit;
     ctx.fillStyle = UI.colors.bubble;
     ctx.beginPath();
-    ctx.roundRect(x - 90, y - 66, 180, 54, 12);
+    ctx.roundRect(x - 60, y - 66, 120, 54, 12);
     ctx.fill();
-    text(ctx, cat.age.lines.sit, x, y - 44, 15, UI.colors.text, 'center');
-    text(ctx, 'メーターの緑に合わせて動かしてね', x, y - 28, 10, UI.colors.sub, 'center', 700);
+    emoji(ctx, '💤', x - 36, y - 44, 22);
+    drawMiniMeter(ctx, x - 12, y - 52, 60, SCENE.colors.zone);
     const p = Math.min(1, cat.sit.inSec / sit.recoverSec);
     ctx.fillStyle = UI.colors.gaugeBg;
-    ctx.fillRect(x - 70, y - 22, 140, 6);
+    ctx.fillRect(x - 50, y - 22, 100, 6);
     ctx.fillStyle = UI.colors.place;
-    ctx.fillRect(x - 70, y - 22, 140 * p, 6);
+    ctx.fillRect(x - 50, y - 22, 100 * p, 6);
   }
 }

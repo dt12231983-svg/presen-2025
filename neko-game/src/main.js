@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { createGame, update } from './game.js';
 import { createInput } from './input.js';
-import { draw, muteHit } from './ui.js';
+import { draw, muteHit, giveUpHit } from './ui.js';
 import { createAudio } from './audio.js';
 import { loadAssets } from './assets.js';
 import { titleHitTest } from './title.js';
@@ -57,7 +57,16 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // 長押し�
 // アプリ切り替え・画面オフで音を止める（ゲームは requestAnimationFrame が止まるので自然に一時停止する）
 document.addEventListener('visibilitychange', () => audio.setPaused(document.hidden));
 
+// 「あきらめる」：1回目で確認表示、giveUpConfirmSec 秒以内にもう一度で終了
+const giveUp = { armedAt: -Infinity, pending: false };
+const playing = () => game.phase === 'ready' || game.phase === 'play';
 const input = createInput(canvas, toWorld, CONFIG, (pos) => {
+  if (playing() && giveUpHit(pos)) {
+    const t = performance.now() / 1000;
+    if (t - giveUp.armedAt <= CONFIG.giveUpConfirmSec) giveUp.pending = true;
+    else giveUp.armedAt = t;
+    return true;
+  }
   if (!muteHit(pos)) return false;
   audio.toggleMute();
   return true;
@@ -73,6 +82,10 @@ function frame(now) {
   const inp = input.read();
   if (view.landscape) inp.taps = []; // 横向きの案内中は操作しない
   if (game.phase === 'title') inp.actions = inp.taps.map((p) => titleHitTest(p)).filter(Boolean);
+  inp.giveUp = giveUp.pending;
+  giveUp.pending = false;
+  if (!playing()) giveUp.armedAt = -Infinity;
+  const armed = performance.now() / 1000 - giveUp.armedAt <= CONFIG.giveUpConfirmSec;
   if (!view.landscape) {
     update(game, dt, inp);
     audio.handle(game.events);
@@ -88,7 +101,7 @@ function frame(now) {
   ctx.beginPath();
   ctx.rect(0, 0, CONFIG.world.width, CONFIG.world.height);
   ctx.clip();
-  draw(ctx, game, CONFIG, { muted: audio.isMuted(), landscape: view.landscape, fps: debug ? fps : null });
+  draw(ctx, game, CONFIG, { muted: audio.isMuted(), giveUpArmed: armed, landscape: view.landscape, fps: debug ? fps : null });
   ctx.restore();
   requestAnimationFrame(frame);
 }

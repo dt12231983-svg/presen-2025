@@ -115,7 +115,8 @@ function updateTitle(game, actions, cfg) {
 /**
  * 1フレーム進める。
  * input: { target: 指の位置(画面の座標)|null, dragging, tapped, yank, holding, down, actions }
- *   yank: ダブルタップ（引き上げ）、holding: 長押し中（小刻みにゆらす）、actions: タイトル画面で押されたボタン
+ *   yank: ダブルタップ（引き上げ／下ろす）、holding: 長押し中（小刻みにゆらす）、actions: タイトル画面で押されたボタン
+ *   giveUp: 「あきらめる」が押された（確認済み）
  */
 export function update(game, dt, input, cfg = CONFIG) {
   game.events = [];
@@ -123,6 +124,7 @@ export function update(game, dt, input, cfg = CONFIG) {
   game.phaseTime += dt;
 
   if (game.phase === 'title') return updateTitle(game, input.actions ?? [], cfg);
+  if (input.giveUp && (game.phase === 'ready' || game.phase === 'play')) return giveUp(game, cfg);
   if (game.phase === 'result' || game.phase === 'gameover') {
     if (!input.tapped || game.phaseTime < cfg.round.restartDelaySec) return;
     emit(game, 'ui');
@@ -140,9 +142,10 @@ export function update(game, dt, input, cfg = CONFIG) {
     if (input.target && (input.tapped || input.dragging)) {
       setToyTarget(toy, controlToField(input.target, game.camX, cfg), input.dragging, cfg);
     }
-    if (input.yank && startYank(toy)) {
-      game.yankedNow = true;
-      emit(game, 'yank');
+    const yank = input.yank ? startYank(toy, cfg) : null;
+    if (yank) {
+      game.yankedNow = yank === 'up'; // 引き上げたときだけ猫が跳ぶ
+      emit(game, yank === 'up' ? 'yank' : 'drop');
     }
   }
   game.finger = input.down && !game.waitInput ? input.target : null;
@@ -174,6 +177,16 @@ function endRound(game, reason, cfg) {
   game.phase = 'result';
   game.phaseTime = 0;
   emit(game, reason === 'caught' ? 'catch' : 'timeup');
+}
+
+/** あきらめる：今のラウンドの得点までで終わりにして、結果発表へ */
+function giveUp(game, cfg) {
+  const r = finalizeRound(game.score, game.age.scoreMul);
+  game.totalScore += r.roundScore;
+  game.bestCombo = Math.max(game.bestCombo, r.maxCombo);
+  emit(game, 'ui');
+  finishGame(game, cfg);
+  game.phaseTime = 0;
 }
 
 /** ゲーム終了：ハイスコアを保存 */

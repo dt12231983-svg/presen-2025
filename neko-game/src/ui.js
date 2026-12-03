@@ -3,7 +3,11 @@ import { CONFIG } from './config.js';
 import { drawField } from './scene.js';
 import { drawSpeedMeter, drawSitBubbles } from './meter.js';
 import { drawTitle } from './title.js';
-import { drawResult, drawGameOver, formatTime } from './result.js';
+import { drawResult, drawGameOver } from './result.js';
+import { emoji, drawPatternIcon, drawToyIcon, drawItemIcon } from './icons.js';
+import { drawControlHint, drawGiveUpButton } from './hint.js';
+
+export { giveUpHit } from './hint.js';
 
 export const UI = {
   colors: {
@@ -23,10 +27,10 @@ export const UI = {
   },
   blinkHz: 6, // 消える前・予告の点滅の速さ
   font: '"Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif',
-  gauge: { x: 24, y: 24, w: 432, h: 22 },
-  stamina: { x: 96, y: 7, w: 360, h: 9, lowSec: 30 }, // lowSec 以下で赤くする
+  gauge: { x: 24, y: 24, w: 432, h: 22, heartW: 30 },
+  stamina: { x: 48, y: 8, w: 408, h: 9, lowSec: 30 }, // lowSec 以下で赤くする
   mute: { x: 452, y: 776, r: 20 }, // ミュートボタン（右下）
-  chip: { y: 80, h: 26, padX: 10, gap: 6, labelW: 74 }, // 得意な動きの札
+  chip: { y: 84, h: 30, w: 52, gap: 8, labelW: 60 }, // 得意な動きの札（絵）
   hudH: 130, // HUD の高さ（この下が部屋）
   fatigueHint: 0.8, // 飽き倍率がこれ未満で「飽きてきた」を出す
 };
@@ -42,71 +46,85 @@ function drawStamina(ctx, game, cfg) {
   const c = UI.colors;
   const s = UI.stamina;
   const low = game.stamina <= s.lowSec;
-  text(ctx, `スタミナ ${formatTime(game.stamina)}`, UI.gauge.x, s.y + 9, 11, low ? c.warn : c.sub, 'left', 700);
+  emoji(ctx, '⏱️', UI.gauge.x + 8, s.y + 5, 13);
   ctx.fillStyle = c.gaugeBg;
   ctx.fillRect(s.x, s.y, s.w, s.h);
   ctx.fillStyle = low ? c.warn : c.place;
   ctx.fillRect(s.x, s.y, (s.w * game.stamina) / cfg.stamina.totalSec, s.h);
 }
 
+/** 上の帯：時間・興奮ゲージ（ハート）・おもちゃ・得意な動き（絵）。文字は少なく */
 function drawHud(ctx, game, cfg) {
   const c = UI.colors;
   const g = UI.gauge;
+  const W = cfg.world.width;
   drawStamina(ctx, game, cfg);
   const v = game.excitement.value / cfg.excitement.max;
+  const gx = g.x + g.heartW;
+  const gw = g.w - g.heartW;
   ctx.fillStyle = c.gaugeBg;
-  ctx.fillRect(g.x, g.y, g.w, g.h);
-  const grad = ctx.createLinearGradient(g.x, 0, g.x + g.w, 0);
+  ctx.beginPath();
+  ctx.roundRect(gx, g.y, gw, g.h, g.h / 2);
+  ctx.fill();
+  const grad = ctx.createLinearGradient(gx, 0, gx + gw, 0);
   grad.addColorStop(0, c.gaugeLow);
   grad.addColorStop(1, c.gaugeHigh);
   ctx.fillStyle = grad;
-  ctx.fillRect(g.x, g.y, g.w * v, g.h);
-  const moodLabel = cfg.excitement.moodLabels[game.mood ?? 0];
-  text(ctx, `興奮度 ${Math.round(game.excitement.value)}　${moodLabel}`, g.x + 8, g.y + 16, 14, c.text);
-  const arrow = game.excitement.delta > 0 ? '▲' : game.excitement.delta < 0 ? '▼' : '';
-  text(ctx, arrow, g.x + g.w - 8, g.y + 16, 14, c.text, 'right');
+  ctx.beginPath();
+  ctx.roundRect(gx, g.y, Math.max(g.h, gw * v), g.h, g.h / 2);
+  ctx.fill();
+  const beat = 1 + 0.12 * (game.mood ?? 0) * Math.max(0, Math.sin(game.time * (4 + 3 * (game.mood ?? 0))));
+  emoji(ctx, '❤️', g.x + 12, g.y + g.h / 2 + 1, 22 * beat);
+  const arrowMark = game.excitement.delta > 0 ? '▲' : game.excitement.delta < 0 ? '▼' : '';
+  text(ctx, arrowMark, gx + gw - 8, g.y + 16, 14, c.white, 'right');
 
-  const labels = cfg.patternLabels;
+  // おもちゃ（好きなおもちゃなら★）。好きじゃなければ右に「❤️＝好きなおもちゃ」
   const setup = game.setup;
-  const toyLabel = cfg.toys[setup.toy].label;
-  text(ctx, `${game.age.name}（${game.age.label}）× ${toyLabel}`, g.x, 70, 15, c.text);
-  if (setup.isFavoriteToy) text(ctx, '★好きなおもちゃ！', cfg.world.width - g.x, 70, 14, c.fav, 'right');
-  else text(ctx, `好きなおもちゃ：${cfg.toys[setup.favoriteToy].label}`, cfg.world.width - g.x, 70, 12, c.sub, 'right', 500);
+  const ty = UI.chip.y + UI.chip.h / 2;
+  drawToyIcon(ctx, setup.toy, g.x + 16, ty, 1, cfg);
+  if (setup.isFavoriteToy) emoji(ctx, '⭐', g.x + 40, ty - 10, 16);
   drawFavorites(ctx, game, cfg);
-  text(ctx, `ラウンド ${game.round}　猫の速さ ×${game.speedMul.toFixed(2)}`, g.x, 126, 13, c.sub, 'left', 500);
-  if (game.excitement.fatigue < UI.fatigueHint) text(ctx, '同じ動きに飽きてきた…', cfg.world.width - g.x, 126, 13, c.warn, 'right', 700);
+  if (!setup.isFavoriteToy) {
+    ctx.globalAlpha = 0.6;
+    drawToyIcon(ctx, setup.favoriteToy, W - g.x - 14, ty, 0.8, cfg);
+    ctx.globalAlpha = 1;
+    emoji(ctx, '❤️', W - g.x - 40, ty, 14);
+  }
+  text(ctx, `R${game.round}`, W - g.x, 70, 14, c.sub, 'right', 900);
+  if (game.excitement.fatigue < UI.fatigueHint) emoji(ctx, '🥱', W - g.x - 40, 64, 20);
 
   // スコアとコンボ
   const sc = game.score;
-  const y0 = game.cats.some((cat) => cat.age.sit) ? 30 : 0; // 老猫のメーターの分だけ下げる
-  text(ctx, `${Math.round(sc.raw)} 点`, cfg.world.width - g.x, 172 + y0, 30, c.text, 'right', 900);
-  text(ctx, `合計 ${game.totalScore}`, cfg.world.width - g.x, 194 + y0, 13, c.sub, 'right', 500);
+  const y0 = game.cats.some((cat) => cat.age.sit) ? 46 : 0; // 老猫のメーターの分だけ下げる
+  text(ctx, `${Math.round(sc.raw)}`, W - g.x, 172 + y0, 30, c.text, 'right', 900);
+  text(ctx, `Σ ${game.totalScore}`, W - g.x, 194 + y0, 13, c.sub, 'right', 700);
   if (sc.combo > 0) {
     text(ctx, `${sc.combo} コンボ`, g.x, 168 + y0, 24, c.gaugeHigh, 'left', 900);
     text(ctx, `×${sc.comboMul.toFixed(1)}`, g.x, 192 + y0, 16, c.gaugeHigh, 'left', 700);
   }
 
-  // 場所倍率・誘惑・物陰
-  const types = cfg.items.types;
-  const y1 = 218 + y0;
-  if (game.placeMul > 1) text(ctx, `場所 ×${game.placeMul.toFixed(1)}（${types[game.near.type].label}）`, g.x, y1, 15, c.place);
-  else if (game.near) text(ctx, `${types[game.near.type].label}の近く（興奮を保つと倍率）`, g.x, y1, 13, c.sub, 'left', 500);
+  // 場所の倍率・気を取られている物・隠し中（絵で）
+  const y1 = 214 + y0;
+  if (game.placeMul > 1) {
+    drawItemIcon(ctx, game.near.type, g.x + 12, y1 - 6, 0.6, cfg);
+    text(ctx, `×${game.placeMul.toFixed(1)}`, g.x + 30, y1, 18, c.place, 'left', 900);
+  }
   const lured = game.cats.find((cat) => cat.lure);
-  if (game.hide.hidden) text(ctx, 'じゃらしを隠し中…', cfg.world.width - g.x, y1, 13, c.sub, 'right', 500);
-  else if (lured) text(ctx, `！ ${types[lured.lure.type].label}が気になってる`, cfg.world.width - g.x, y1, 15, c.warn, 'right', 900);
+  if (game.hide.hidden) emoji(ctx, '🙈', W - g.x - 14, y1 - 6, 22);
+  else if (lured) {
+    text(ctx, '！', W - g.x - 34, y1, 22, c.warn, 'right', 900);
+    drawItemIcon(ctx, lured.lure.type, W - g.x - 14, y1 - 6, 0.6, cfg);
+  }
 }
 
-/** 得意な動き。今できている動きは色付きで光る（一致度の数字の代わり） */
+/** 得意な動きを絵で。今できている動きは色付きで光る（◎＝このおもちゃの得意技） */
 function drawFavorites(ctx, game, cfg) {
   const c = UI.colors;
   const ch = UI.chip;
-  text(ctx, '得意な動き', UI.gauge.x, ch.y + 18, 13, c.sub, 'left', 700);
   let x = UI.gauge.x + ch.labelW;
   const pulse = 0.5 + 0.5 * Math.sin(game.time * 10);
   for (const f of game.favorites) {
-    const label = `${cfg.patternLabels[f]}${game.boosts[f] ? '◎' : ''}`; // ◎＝おもちゃの得意技
-    ctx.font = `700 13px ${UI.font}`;
-    const w = ctx.measureText(label).width + ch.padX * 2;
+    const w = ch.w;
     const on = game.matched && game.eval?.dominant === f;
     ctx.beginPath();
     ctx.roundRect(x, ch.y, w, ch.h, ch.h / 2);
@@ -117,11 +135,14 @@ function drawFavorites(ctx, game, cfg) {
       ctx.lineWidth = 3;
       ctx.stroke();
     } else {
+      ctx.fillStyle = c.white;
+      ctx.fill();
       ctx.strokeStyle = c.sub;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
-    text(ctx, label, x + w / 2, ch.y + 18, 13, on ? c.white : c.text, 'center', 700);
+    drawPatternIcon(ctx, f, x + w / 2, ch.y + ch.h / 2, ch.h * 0.9, on ? c.white : c.text);
+    if (game.boosts[f]) emoji(ctx, '⭐', x + w - 4, ch.y + 2, 12);
     x += w + ch.gap;
   }
 }
@@ -170,14 +191,15 @@ function drawRotateHint(ctx, cfg) {
   const { width, height } = cfg.world;
   ctx.fillStyle = UI.colors.overlay;
   ctx.fillRect(0, 0, width, height);
-  text(ctx, '縦向きで遊んでね', width / 2, height / 2, 32, UI.colors.white, 'center', 900);
-  text(ctx, '画面を回転すると続きから遊べます', width / 2, height / 2 + 40, 16, UI.colors.white, 'center', 500);
+  emoji(ctx, '📱', width / 2, height / 2 - 50, 60);
+  text(ctx, '縦向きで遊んでね', width / 2, height / 2 + 30, 28, UI.colors.white, 'center', 900);
 }
 
 /** view: { muted, landscape, fps } など、ゲームの外の状態 */
 export function draw(ctx, game, cfg = CONFIG, view = {}) {
   drawScene(ctx, game, cfg);
   drawMuteButton(ctx, view.muted);
+  if (game.phase === 'ready' || game.phase === 'play') drawGiveUpButton(ctx, view.giveUpArmed, { colors: UI.colors, text });
   if (view.fps != null) text(ctx, `${Math.round(view.fps)} fps`, 8, cfg.world.height - 8, 12, UI.colors.sub, 'left', 700);
   if (view.landscape) drawRotateHint(ctx, cfg);
 }
@@ -196,24 +218,7 @@ function drawScene(ctx, game, cfg) {
     drawSpeedMeter(ctx, game, cfg);
     drawSitBubbles(ctx, game, cfg);
   }
-  if (game.phase === 'ready') drawControlHint(ctx, game, cfg);
+  if (game.phase === 'ready') drawControlHint(ctx, game, cfg, { colors: UI.colors, text });
   if (game.phase === 'result') drawResult(ctx, game, cfg);
   if (game.phase === 'gameover') drawGameOver(ctx, game, cfg);
-}
-
-/** ラウンド開始前：操作のしかた（上のほうを触る） */
-function drawControlHint(ctx, game, cfg) {
-  const { width } = cfg.world;
-  const k = cfg.control;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-  ctx.fillRect(0, k.top, width, k.bottom - k.top);
-  ctx.strokeStyle = UI.colors.fav;
-  ctx.setLineDash([8, 6]);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(4, k.top, width - 8, k.bottom - k.top);
-  ctx.setLineDash([]);
-  text(ctx, `ラウンド ${game.round}`, width / 2, k.top + 60, 34, UI.colors.text, 'center', 900);
-  text(ctx, 'このあたりを触って操作（じゃらしは指の下）', width / 2, k.top + 104, 16, UI.colors.text, 'center', 700);
-  const lines = ['タップ／ドラッグ：移動', 'すばやく2回タップ：引き上げて猫をジャンプ', '長押し：その場で小刻みにゆらす', 'おしりプリプリ「!!」のあとは飛びかかってくる！'];
-  lines.forEach((l, i) => text(ctx, l, width / 2, k.top + 140 + i * 26, 14, UI.colors.sub, 'center', 700));
 }

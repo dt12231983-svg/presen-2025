@@ -2,6 +2,7 @@
 import { CONFIG } from './config.js';
 import { drawCat } from './catSprite.js';
 import { UI, text } from './ui.js';
+import { emoji } from './icons.js';
 
 const MOOD_FACE = { low: 0, mid: 2, high: 3 }; // リザルトの台詞→猫の表情
 
@@ -62,15 +63,14 @@ export function drawResult(ctx, game, cfg = CONFIG) {
   panel(ctx, p);
   const title = r.reason === 'timeout' ? 'タイムアップ！' : game.age.lines.caught;
   text(ctx, title, cx, p.y + 56, 28, c.text, 'center', 900);
-  text(ctx, `ラウンド ${game.round} の得点`, cx, p.y + 92, 14, c.sub, 'center', 500);
   text(ctx, `${r.roundScore} 点`, cx, p.y + 146, 48, c.gaugeHigh, 'center', 900);
-  text(ctx, `最高 ${r.maxCombo} コンボ　／　合計 ${game.totalScore} 点`, cx, p.y + 186, 15, c.text, 'center');
-  const pen = r.reason === 'caught' ? `（捕まって −${cfg.stamina.caughtPenaltySec}秒）` : '';
-  text(ctx, `残りスタミナ ${formatTime(r.stamina)}${pen}`, cx, p.y + 214, 14, c.sub, 'center', 500);
+  text(ctx, `🔥${r.maxCombo}　　Σ ${game.totalScore}`, cx, p.y + 186, 16, c.text, 'center', 900);
+  const pen = r.reason === 'caught' ? `  −${cfg.stamina.caughtPenaltySec}` : '';
+  emoji(ctx, '⏱️', cx - 60, p.y + 208, 16);
+  text(ctx, `${formatTime(r.stamina)}${pen}`, cx - 46, p.y + 214, 15, r.reason === 'caught' ? c.warn : c.sub, 'left', 900);
   drawCatsRow(ctx, game, cx, p.y + 290, r.mood);
   bubble(ctx, game.age.lines[r.mood], cx, p.y + 366);
-  const next = game.stamina > 0 ? 'タップで次のラウンドへ' : 'タップで結果発表へ';
-  text(ctx, next, cx, p.y + p.h - 14, 14, c.sub, 'center', 500);
+  text(ctx, game.stamina > 0 ? '👆 ▶' : '👆 🏆', cx, p.y + p.h - 14, 18, c.sub, 'center', 900);
 }
 
 /** ゲーム終了：合計・ハイスコア */
@@ -81,13 +81,12 @@ export function drawGameOver(ctx, game) {
   const g = game.gameResult;
   panel(ctx, p);
   text(ctx, 'おしまい', cx, p.y + 64, 34, c.text, 'center', 900);
-  text(ctx, `${game.age.name}（${game.age.label}）と ${g.rounds} ラウンド遊んだ`, cx, p.y + 100, 14, c.sub, 'center', 500);
-  text(ctx, '合計スコア', cx, p.y + 150, 16, c.text, 'center');
+  text(ctx, `R${g.rounds}`, cx, p.y + 104, 16, c.sub, 'center', 900);
   text(ctx, `${g.total} 点`, cx, p.y + 214, 56, c.gaugeHigh, 'center', 900);
-  if (g.isNewRecord) text(ctx, '★ ハイスコア更新！ ★', cx, p.y + 256, 20, c.fav, 'center', 900);
-  else text(ctx, `ハイスコア ${game.highScore} 点`, cx, p.y + 256, 16, c.sub, 'center', 700);
-  text(ctx, `最高 ${g.bestCombo} コンボ`, cx, p.y + 288, 15, c.text, 'center');
+  if (g.isNewRecord) text(ctx, '👑 NEW!', cx, p.y + 256, 24, c.fav, 'center', 900);
+  else text(ctx, `👑 ${game.highScore}`, cx, p.y + 256, 18, c.sub, 'center', 900);
+  text(ctx, `🔥${g.bestCombo}`, cx, p.y + 288, 16, c.text, 'center', 900);
   drawCatsRow(ctx, game, cx, p.y + 380, g.mood, g.mood === 'low');
   bubble(ctx, game.age.lines[g.mood], cx, p.y + 470);
-  text(ctx, 'タップでタイトルへ', cx, p.y + p.h - 22, 15, c.sub, 'center', 500);
+  text(ctx, '👆 🏠', cx, p.y + p.h - 22, 20, c.sub, 'center', 900);
 }

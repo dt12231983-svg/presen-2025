@@ -22,11 +22,12 @@ export const SCENE = {
     arrow: 'rgba(61, 44, 30, 0.6)',
     finger: 'rgba(255, 255, 255, 0.55)',
     zone: { slow: '#9aa7b5', ok: '#3fa66b', fast: '#ef5b5b' },
+    trail: '#ff9f43', // 老猫がいないときの軌跡の色
   },
   stripeGap: 60,
   windows: [150, 600, 1050], // 窓の位置（x）
   catDrawScale: 1.25, // 猫の絵の大きさ（当たり判定の半径に対する倍率）
-  trailSec: 0.5, // 老猫がいるとき、じゃらしの軌跡を速さで色分けする長さ
+  trailSec: 0.5, // じゃらしの軌跡の長さ（老猫がいるときは速さで色分け）
 };
 
 const C = SCENE.colors;
@@ -157,10 +158,9 @@ function drawMarks(ctx, game, cfg) {
   }
 }
 
-/** 老猫がいるとき：じゃらしの軌跡を「ちょうどいい速さ」かどうかで色分け */
+/** じゃらしの軌跡。老猫がいるときは「ちょうどいい速さ」かどうかで色分け */
 function drawTrail(ctx, game) {
   const sit = game.cats.find((c) => c.age.sit)?.age.sit;
-  if (!sit) return;
   const pts = game.samples.filter((s) => s.t >= game.time - SCENE.trailSec);
   ctx.lineCap = 'round';
   for (let i = 1; i < pts.length; i++) {
@@ -168,7 +168,7 @@ function drawTrail(ctx, game) {
     const b = pts[i];
     const v = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1e-3, b.t - a.t);
     ctx.globalAlpha = (i / pts.length) * 0.7;
-    ctx.strokeStyle = C.zone[speedZone(v, sit)];
+    ctx.strokeStyle = sit ? C.zone[speedZone(v, sit)] : C.trail;
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);

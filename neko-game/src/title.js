@@ -2,6 +2,8 @@
 import { CONFIG } from './config.js';
 import { drawCat } from './catSprite.js';
 import { UI, text } from './ui.js';
+import { emoji } from './icons.js';
+import { formatTime } from './result.js';
 
 export const TITLE = {
   ageCard: { y: 168, w: 136, h: 190, gap: 12 },
@@ -53,10 +55,8 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
   const look = { x: W / 2, y: TITLE.start.y };
   const hard = sel.mode === 'hard';
   text(ctx, 'じゃれにゃんこ', W / 2, 84, 44, c.text, 'center', 900);
-  text(ctx, '猫じゃらしで猫をじゃらして高得点！', W / 2, 118, 15, c.sub, 'center', 500);
-  text(ctx, hard ? '3匹いっしょに遊ぶ' : '猫をえらぶ', 24, TITLE.ageCard.y - 12, 16, c.text);
-  text(ctx, hard ? '柄をえらぶ（1匹目の柄）' : '柄をえらぶ（見た目だけ）', 24, TITLE.coatBtn.y - 12, 16, c.text);
-  text(ctx, 'むずかしさ', 24, TITLE.modeBtn.y - 10, 16, c.text);
+  emoji(ctx, '🐾', 34, TITLE.ageCard.y - 18, 18);
+  emoji(ctx, '🎨', 34, TITLE.coatBtn.y - 18, 18);
 
   for (const b of titleLayout(cfg)) {
     const cx = b.x + b.w / 2;
@@ -68,8 +68,7 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
       drawCat(ctx, cat, { radius: TITLE.previewCatR * age.size, age: b.key, coat: sel.coat, mood: on ? 2 : 1, time: game.time, lookAt: look });
       text(ctx, `${age.name}`, cx, b.y + 132, 20, c.text, 'center', 900);
       text(ctx, age.label, cx, b.y + 152, 13, c.sub, 'center', 700);
-      text(ctx, age.desc, cx, b.y + 172, 11, c.sub, 'center', 500);
-      text(ctx, `得点 ×${age.scoreMul.toFixed(1)}`, cx, b.y + 189, 12, c.gaugeHigh, 'center', 700);
+      text(ctx, `⭐×${age.scoreMul.toFixed(1)}`, cx, b.y + 178, 15, c.gaugeHigh, 'center', 900);
     } else if (b.kind === 'coat') {
       card(ctx, b, sel.coat === b.key);
       const cat = { x: cx, y: b.y + 44, facing: 1 };
@@ -78,8 +77,12 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
     } else if (b.kind === 'mode') {
       const m = cfg.modes[b.key];
       card(ctx, b, sel.mode === b.key);
-      text(ctx, m.label, cx, b.y + 26, 18, c.text, 'center', 900);
-      text(ctx, m.desc, cx, b.y + 46, 12, c.sub, 'center', 700);
+      text(ctx, m.label, b.x + 14, b.y + 36, 16, c.text, 'left', 900);
+      const n = b.key === 'hard' ? 3 : 1; // 猫の数を絵で
+      for (let i = 0; i < n; i++) {
+        const ageKey = n === 1 ? sel.age : cfg.ageOrder[i];
+        drawCat(ctx, { x: b.x + b.w - 22 - i * 24, y: b.y + 32, facing: -1 }, { radius: 10, age: ageKey, coat: sel.coat, mood: 2, time: game.time, lookAt: look });
+      }
     } else {
       ctx.fillStyle = c.gaugeHigh;
       ctx.beginPath();
@@ -88,6 +91,8 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
       text(ctx, 'あそぶ', cx, b.y + 40, 26, c.white, 'center', 900);
     }
   }
-  text(ctx, '上のほうを触って、指の下のじゃらしを動かそう', W / 2, 702, 13, c.sub, 'center', 500);
-  text(ctx, `持ち時間 ${cfg.stamina.totalSec / 60}分 ／ ハイスコア ${game.highScore} 点`, W / 2, 728, 13, c.sub, 'center', 700);
+  emoji(ctx, '⏱️', W / 2 - 110, 716, 18);
+  text(ctx, formatTime(cfg.stamina.totalSec), W / 2 - 94, 722, 16, c.sub, 'left', 900);
+  emoji(ctx, '👑', W / 2 + 10, 716, 18);
+  text(ctx, `${game.highScore}`, W / 2 + 26, 722, 16, c.sub, 'left', 900);
 }

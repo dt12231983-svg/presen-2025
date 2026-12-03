@@ -45,7 +45,7 @@ export const CONFIG = {
     dragSpeed: 5000, // ドラッグ時に指へ追従する速さ(px/s)
     arriveEpsilon: 0.5,
     shake: { amp: 14, hz: 7 }, // 長押しのゆれ幅と速さ
-    yank: { height: 190, sec: 0.45, cooldownSec: 0.7 }, // ダブルタップの引き上げ
+    yank: { topY: 170, speed: 1300, cooldownSec: 0.5 }, // ダブルタップ：topY まで引き上げ／もう一度で床へ（speed で動く）
   },
 
   cat: {
@@ -153,6 +153,7 @@ export const CONFIG = {
   difficulty: { catSpeedPerRound: 0.05 },
 
   highScoreKey: 'jarenyanko.highScore', // localStorage のキー
+  giveUpConfirmSec: 2, // 「あきらめる」は2回押しで確定（1回目からこの秒数以内）
 
   // 音（素材が無い間は synth.js の仮の音を鳴らす）
   audio: {

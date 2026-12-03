@@ -65,3 +65,13 @@ test('画面設定の値（スマホ向け）', () => {
   assert.ok(CONFIG.view.maxDpr >= 1 && CONFIG.view.maxDpr <= 3);
   assert.ok(CONFIG.view.maxDt > 0 && CONFIG.view.maxDt <= 0.1);
 });
+
+test('あきらめる：今の得点までで結果発表へ（遊んでいる間だけ）', () => {
+  const g = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
+  g.score.raw = 123;
+  update(g, 1 / 60, { ...idle, giveUp: true });
+  assert.equal(g.phase, 'gameover');
+  assert.ok(g.gameResult.total > 0);
+  update(g, 1 / 60, { ...idle, giveUp: true });
+  assert.equal(g.phase, 'gameover', '結果画面では効かない');
+});
