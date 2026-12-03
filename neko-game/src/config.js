@@ -153,7 +153,15 @@ export const CONFIG = {
   difficulty: { catSpeedPerRound: 0.05 },
 
   highScoreKey: 'jarenyanko.highScore', // localStorage のキー
-  giveUpConfirmSec: 2, // 「あきらめる」は2回押しで確定（1回目からこの秒数以内）
+  giveUpConfirmSec: 2,
+  // はじめてのチュートリアル（タイトルの「あそぶ」を初めて押したとき。❓でもう一度見られる）
+  tutorial: {
+    doneKey: 'jarenyanko.tutorialDone', // 一度見たら localStorage に記録
+    moveDist: 300, // 「うごかす」：じゃらしをこれだけ動かしたらできた
+    holdSec: 1, // 「ながおし」：これだけゆらしたらできた
+    clearSec: 0.9, // 「できた！」を出す長さ
+    infoMinSec: 0.6, // 見て覚える説明は、これより早いタップでは進まない（うっかり防止）
+  }, // 「あきらめる」は2回押しで確定（1回目からこの秒数以内）
 
   // 音（素材が無い間は synth.js の仮の音を鳴らす）
   audio: {

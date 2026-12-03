@@ -85,7 +85,7 @@ test('リザルト→次のラウンドで猫が速くなり、合計は持ち�
 });
 
 test('3ラウンド目が終わったら結果発表→ハイスコア保存→タイトル→新しいゲーム', () => {
-  const st = memStorage({ [CONFIG.highScoreKey]: '100' });
+  const st = memStorage({ [CONFIG.highScoreKey]: '100', [CONFIG.tutorial.doneKey]: '1' }); // チュートリアルは見たことにする
   const g = createGame(() => 0.5, { age: 'senior', coat: 'white' }, CONFIG, st);
   assert.equal(g.highScore, 100);
   for (let r = 1; r <= CONFIG.round.count; r++) {

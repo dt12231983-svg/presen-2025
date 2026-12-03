@@ -10,6 +10,7 @@ export const TITLE = {
   coatBtn: { y: 392, w: 100, h: 100, gap: 10 },
   modeBtn: { y: 528, w: 204, h: 58, gap: 12 },
   start: { y: 612, w: 260, h: 60 },
+  help: { x: 416, y: 18, w: 48, h: 48 }, // ❓：チュートリアルをもう一度
   previewCatR: 26,
   coatCatR: 19,
 };
@@ -28,6 +29,7 @@ export function titleLayout(cfg = CONFIG) {
     ...row(cfg.coatOrder, 'coat', TITLE.coatBtn),
     ...row(cfg.modeOrder, 'mode', TITLE.modeBtn),
     { kind: 'start', key: 'start', x: (W - s.w) / 2, y: s.y, w: s.w, h: s.h },
+    { kind: 'help', key: 'help', ...TITLE.help },
   ];
 }
 
@@ -83,6 +85,15 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
         const ageKey = n === 1 ? sel.age : cfg.ageOrder[i];
         drawCat(ctx, { x: b.x + b.w - 22 - i * 24, y: b.y + 32, facing: -1 }, { radius: 10, age: ageKey, coat: sel.coat, mood: 2, time: game.time, lookAt: look });
       }
+    } else if (b.kind === 'help') {
+      ctx.fillStyle = c.white;
+      ctx.beginPath();
+      ctx.arc(cx, b.y + b.h / 2, b.w / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = c.gaugeBg;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      text(ctx, '?', cx, b.y + b.h / 2 + 10, 28, c.gaugeHigh, 'center', 900);
     } else {
       ctx.fillStyle = c.gaugeHigh;
       ctx.beginPath();

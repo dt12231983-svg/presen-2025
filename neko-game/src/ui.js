@@ -5,9 +5,11 @@ import { drawSpeedMeter, drawSitBubbles } from './meter.js';
 import { drawTitle } from './title.js';
 import { drawResult, drawGameOver } from './result.js';
 import { emoji, drawPatternIcon, drawToyIcon, drawItemIcon } from './icons.js';
+import { drawTutorial, tutorialSkipHit } from './tutorialView.js';
 import { drawControlHint, drawGiveUpButton, drawSpecialButton, drawCountdown } from './hint.js';
 
 export { giveUpHit, specialHit } from './hint.js';
+export { tutorialSkipHit };
 
 export const UI = {
   colors: {
@@ -225,6 +227,7 @@ function drawScene(ctx, game, cfg) {
   }
   const ui = { colors: UI.colors, text };
   if (game.phase === 'ready') drawControlHint(ctx, game, cfg, ui);
+  if (game.phase === 'tutorial') drawTutorial(ctx, game, cfg, ui);
   if (game.phase === 'ready' || game.phase === 'play') {
     drawSpecialButton(ctx, game, cfg, ui);
     drawCountdown(ctx, game, cfg, ui);

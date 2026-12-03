@@ -10,6 +10,7 @@ import { createSpecial } from './special.js';
 import { platforms, controlToField, updateCamera, centerCamera } from './field.js';
 import { createToy, setToyTarget, startYank, updateToy } from './toy.js';
 import { updatePlay } from './play.js';
+import { createTutorial, updateTutorial, loadTutorialDone, saveTutorialDone } from './tutorial.js';
 
 export { pickFavorites } from './round.js';
 
@@ -21,6 +22,7 @@ export function createGame(rng = Math.random, selection = null, cfg = CONFIG, st
   const game = {
     rng, storage, time: 0, phaseTime: 0, events: [],
     highScore: loadHighScore(storage, cfg.highScoreKey),
+    tutorialDone: loadTutorialDone(storage, cfg.tutorial.doneKey),
     selection: { age: cfg.defaultAge, coat: cfg.defaultCoat, mode: cfg.defaultMode, ...selection },
   };
   if (selection) startGame(game, cfg);
@@ -113,7 +115,42 @@ function updateTitle(game, actions, cfg) {
     if (action.kind === 'age' && cfg.ages[action.key]) game.selection.age = action.key;
     if (action.kind === 'coat' && cfg.coats[action.key]) game.selection.coat = action.key;
     if (action.kind === 'mode' && cfg.modes[action.key]) game.selection.mode = action.key;
-    if (action.kind === 'start') startGame(game, cfg);
+    if (action.kind === 'start' || action.kind === 'help') {
+      startGame(game, cfg);
+      // 初めて（または❓）はチュートリアルから
+      if (action.kind === 'help' || !game.tutorialDone) startTutorial(game);
+    }
+  }
+}
+
+/** ラウンド1の部屋のまま、カウントダウンの前にチュートリアルをはさむ */
+function startTutorial(game) {
+  game.phase = 'tutorial';
+  game.phaseTime = 0;
+  game.tutorial = createTutorial();
+}
+
+/** チュートリアルを終える（全部やった・スキップ）→ カウントダウンへ */
+function endTutorial(game, cfg) {
+  game.tutorialDone = true;
+  saveTutorialDone(game.storage, cfg.tutorial.doneKey);
+  game.tutorial = null;
+  game.phase = 'ready';
+  game.phaseTime = 0;
+  game.countShown = null;
+  game.waitInput = true;
+}
+
+/** チュートリアル中の1フレーム（猫は動かない） */
+function tutorialFrame(game, input, moveDist, dt, cfg) {
+  const res = updateTutorial(game.tutorial, {
+    moveDist, raised: game.toy.raised, holding: !!input.holding, tapped: !!input.tapped,
+  }, dt, cfg.tutorial);
+  if (res === 'clear') emit(game, 'combo');
+  else if (res === 'next') emit(game, 'ui');
+  else if (res === 'done') {
+    emit(game, 'go');
+    endTutorial(game, cfg);
   }
 }
 
@@ -121,7 +158,7 @@ function updateTitle(game, actions, cfg) {
  * 1フレーム進める。
  * input: { target: 指の位置(画面の座標)|null, dragging, tapped, yank, holding, down, actions }
  *   yank: ダブルタップ（引き上げ／下ろす）、holding: 長押し中（小刻みにゆらす）、actions: タイトル画面で押されたボタン
- *   giveUp: 「あきらめる」が押された（確認済み）、special: 必殺技ボタンが押された
+ *   giveUp: 「あきらめる」が押された（確認済み）、special: 必殺技ボタンが押された、skipTutorial: チュートリアルのスキップ
  */
 export function update(game, dt, input, cfg = CONFIG) {
   game.events = [];
@@ -129,6 +166,10 @@ export function update(game, dt, input, cfg = CONFIG) {
   game.phaseTime += dt;
 
   if (game.phase === 'title') return updateTitle(game, input.actions ?? [], cfg);
+  if (game.phase === 'tutorial' && input.skipTutorial) {
+    emit(game, 'ui');
+    return endTutorial(game, cfg);
+  }
   if (input.giveUp && (game.phase === 'ready' || game.phase === 'play')) return giveUp(game, cfg);
   if (game.phase === 'result' || game.phase === 'gameover') {
     if (!input.tapped || game.phaseTime < cfg.round.restartDelaySec) return;
@@ -141,6 +182,7 @@ export function update(game, dt, input, cfg = CONFIG) {
   }
 
   const toy = game.toy;
+  const prev = { x: toy.x, y: toy.y };
   if (game.waitInput && (input.tapped || input.dragging)) game.waitInput = false;
   game.yankedNow = false;
   // 長押しをやめた直後は少しの間じゃらしを動かせない
@@ -166,6 +208,7 @@ export function update(game, dt, input, cfg = CONFIG) {
   const cutoff = game.time - cfg.motion.historySec;
   while (game.samples.length && game.samples[0].t < cutoff) game.samples.shift();
 
+  if (game.phase === 'tutorial') return tutorialFrame(game, input, Math.hypot(toy.x - prev.x, toy.y - prev.y), dt, cfg);
   if (game.phase === 'ready') {
     // 3・2・1 のカウントダウン
     const n = Math.ceil(cfg.round.readySec - game.phaseTime);

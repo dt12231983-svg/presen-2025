@@ -157,8 +157,13 @@ export function drawControlHint(ctx, game, cfg, ui) {
   ui.text(ctx, 'ながおし', x + W / 2, y + h - 12, 15, c.text, 'center', 900);
 
   // 注意：おしりプリプリ「!!」→飛んでくる→よける
-  const y2 = y + h + 12;
-  const cx = width / 2 - 70;
+  drawWiggleWarning(ctx, width / 2 - 70, y + h + 12, game, ui);
+}
+
+/** おしりプリプリの猫「!!」→飛んでくる→「よけて！」の絵。cx: 猫のx、y2: 絵の上端 */
+export function drawWiggleWarning(ctx, cx, y2, game, ui) {
+  const c = ui.colors;
+  const t = game.time;
   const cat = { x: cx, y: y2 + 34, facing: 1, vx: 0, vy: 0, stride: 0 };
   drawCat(ctx, cat, { radius: 26, age: game.cats[0].ageKey, coat: game.cats[0].coat, pose: 'wiggle', mood: 2, time: t, lookAt: { x: cx + 100, y: y2 } });
   ui.text(ctx, '!!', cx - 34, y2 + 18, 22, c.warn, 'center', 900);

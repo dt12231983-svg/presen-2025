@@ -14,6 +14,7 @@ index.html / src/{main,game,cat,input,excitement,score,items,ui,audio,config}.js
 - 追加：src/{round,session,title,result,sprites,catSprite,catFace,catMarks,assets,synth}.js（抽選・スタミナ/ハイスコア・タイトル・リザルト・おもちゃ等の図形・猫の全身/顔・頭上のマーク・素材の差し替え口・仮の音）
 - 横から見た部屋：src/{field,toy,catAI,play,scene,meter}.js（床・タワー・カメラ・指→じゃらし／じゃらしの引き上げ・下ろす・ゆらし／猫の緩急（忍び寄り→プリプリ→飛びかかり）／プレイ中の1フレーム／部屋の描画／老猫のメーター）
 - 絵で見せるUI：src/{icons,hint}.js（得意な動きの絵・絵文字・矢印／操作説明の絵・カウントダウン・必殺技と「あきらめる」ボタン）
+- チュートリアル：src/{tutorial,tutorialView}.js（初めての「あそぶ」で表示、スキップ可、タイトルの❓で再表示。見たかは localStorage）
 - 必殺技：src/special.js（30秒でたまる・じゃらしが消えて興奮度マックス）。1ラウンド60秒×3ラウンド
 - 素材：assets/manifest.json に登録したものだけ使う（docs/assets.md）
 - 調整：tools/sim.mjs（ボットで遊ばせて集計）、実機確認は docs/playtest.md

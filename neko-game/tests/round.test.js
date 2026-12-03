@@ -106,6 +106,8 @@ test('タイトル：年齢と柄を選んで始める', () => {
   update(g, 1 / 60, { ...idle, tapped: true, actions: [titleHitTest(btn('age', 'senior')), titleHitTest(btn('coat', 'hachiware'))] });
   assert.equal(g.phase, 'title');
   update(g, 1 / 60, { ...idle, tapped: true, actions: [titleHitTest(btn('start', 'start'))] });
+  assert.equal(g.phase, 'tutorial', '初めてはチュートリアルから');
+  update(g, 1 / 60, { ...idle, skipTutorial: true });
   assert.equal(g.phase, 'ready');
   assert.equal(g.age, A.senior);
   assert.equal(g.coat, 'hachiware');
