@@ -145,8 +145,8 @@ export const CONFIG = {
 
   // スタミナ＝1ゲームの持ち時間（全猫共通・全ラウンド共通で消費）
   // 必殺技：ラウンド開始から chargeSec 秒でたまる（1ラウンド1回）。
-  // 猫が minMood 以上（興味あり〜興奮）のときだけ使える。じゃらしが invisibleSec 秒見えなくなり、興奮度がマックスに
-  special: { chargeSec: 30, invisibleSec: 4, minMood: 1, searchTurnSec: 0.5 },
+  // たまったらボタンですぐ発動：じゃらしが invisibleSec 秒見えなくなり、興奮度がマックスに
+  special: { chargeSec: 30, invisibleSec: 4, searchTurnSec: 0.5 },
 
   // ラウンドが進むほど難しく（仮：猫の速さ +5%/ラウンド）
   difficulty: { catSpeedPerRound: 0.05 },

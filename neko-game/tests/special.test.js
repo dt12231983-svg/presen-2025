@@ -9,25 +9,23 @@ const S = CONFIG.special;
 const DT = 1 / 60;
 const idle = { target: null, dragging: false, tapped: false };
 
-test('必殺技：30秒でたまる。猫が乗り気（興味あり以上）のときだけ使える。1ラウンド1回', () => {
+test('必殺技：30秒でたまり、押せばすぐ発動（猫の気分は関係なし）。1ラウンド1回', () => {
   const sp = createSpecial();
-  assert.equal(specialState(sp, 29, 2), 'charging');
-  assert.equal(trySpecial(sp, 29, 2), false);
-  assert.equal(specialState(sp, 30, 0), 'sleepy');
-  assert.equal(trySpecial(sp, 31, 0), false, '飽きている猫には効かない');
-  assert.equal(trySpecial(sp, 31, S.minMood), true);
-  assert.equal(specialState(sp, 31, 3), 'active');
+  assert.equal(specialState(sp, 29), 'charging');
+  assert.equal(trySpecial(sp, 29), false);
+  assert.equal(specialState(sp, 30), 'ready');
+  assert.equal(trySpecial(sp, 30), true);
+  assert.equal(specialState(sp, 31), 'active');
   updateSpecial(sp, S.invisibleSec + 0.1);
-  assert.equal(specialState(sp, 40, 3), 'used');
-  assert.equal(trySpecial(sp, 40, 3), false, '2回目は無い');
+  assert.equal(specialState(sp, 40), 'used');
+  assert.equal(trySpecial(sp, 40), false, '2回目は無い');
 });
 
 test('必殺技の最中：興奮度マックス、猫はじゃらしを見失い捕まえられない', () => {
   const g = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
   for (let i = 0; i < (CONFIG.round.readySec + 0.1) / DT; i++) update(g, DT, idle);
   g.timeLeft = CONFIG.round.sec - S.chargeSec - 1;
-  g.excitement.value = 40; // 興味あり
-  update(g, DT, idle); // 気分を更新
+  g.excitement.value = 0; // 飽きていても
   update(g, DT, { ...idle, special: true });
   assert.ok(g.events.some((e) => e.type === 'special'));
   assert.equal(g.excitement.value, CONFIG.excitement.max);

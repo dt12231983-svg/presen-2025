@@ -1,4 +1,4 @@
-// 必殺技（純ロジック）：ラウンド開始から30秒でたまる。猫が興味あり〜興奮のときに使うと、
+// 必殺技（純ロジック）：ラウンド開始から30秒でたまり、ボタンを押すとすぐ発動。
 // じゃらしが数秒見えなくなり（猫は見失ってキョロキョロ）、興奮度がマックスになる
 import { CONFIG } from './config.js';
 
@@ -8,18 +8,18 @@ export function createSpecial() {
 
 /**
  * ボタンの見た目に使う状態：
- * 'charging'（たまっていない）| 'sleepy'（猫が乗り気でなく使えない）| 'ready' | 'active'（見えない最中）| 'used'
+ * 'charging'（たまっていない）| 'ready' | 'active'（見えない最中）| 'used'
  */
-export function specialState(sp, elapsed, mood, cfg = CONFIG.special) {
+export function specialState(sp, elapsed, cfg = CONFIG.special) {
   if (sp.activeT > 0) return 'active';
   if (sp.used) return 'used';
   if (elapsed < cfg.chargeSec) return 'charging';
-  return mood >= cfg.minMood ? 'ready' : 'sleepy';
+  return 'ready';
 }
 
-/** 使えるときだけ発動して true */
-export function trySpecial(sp, elapsed, mood, cfg = CONFIG.special) {
-  if (specialState(sp, elapsed, mood, cfg) !== 'ready') return false;
+/** たまっていればすぐ発動して true */
+export function trySpecial(sp, elapsed, cfg = CONFIG.special) {
+  if (specialState(sp, elapsed, cfg) !== 'ready') return false;
   sp.used = true;
   sp.activeT = cfg.invisibleSec;
   return true;

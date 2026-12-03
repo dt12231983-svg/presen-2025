@@ -23,12 +23,12 @@ export function specialHit(pos) {
   return Math.hypot(pos.x - b.x, pos.y - b.y) <= b.r + 6;
 }
 
-/** 必殺技ボタン：たまるまでは灰色の輪が満ちていく。たまったら金色に光る。猫が乗り気でないと💤 */
+/** 必殺技ボタン：たまるまでは灰色の輪が満ちていく。たまったら金色に光り、押すとすぐ発動 */
 export function drawSpecialButton(ctx, game, cfg, ui) {
   const { x, y, r } = HINT.special;
   const c = ui.colors;
   const elapsed = game.phase === 'play' ? cfg.round.sec - game.timeLeft : 0;
-  const st = specialState(game.special, elapsed, game.mood ?? 0, cfg.special);
+  const st = specialState(game.special, elapsed, cfg.special);
   if (st === 'used') return;
   const ready = st === 'ready';
   const pulse = ready ? 1 + 0.08 * Math.sin(game.time * 8) : 1;
@@ -50,7 +50,6 @@ export function drawSpecialButton(ctx, game, cfg, ui) {
   emoji(ctx, '✨', x, y, 30);
   ctx.globalAlpha = 1;
   if (st === 'charging') ui.text(ctx, `${Math.ceil(cfg.special.chargeSec - elapsed)}`, x, y + 8, 20, c.text, 'center', 900);
-  if (st === 'sleepy') emoji(ctx, '💤', x + r - 4, y - r + 4, 20);
 }
 
 /** カウントダウン（3・2・1）と「スタート！」 */

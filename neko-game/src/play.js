@@ -40,10 +40,10 @@ function lureAlert(game, cat, lure, cfg) {
 function useSpecial(game, cfg) {
   const sp = game.special;
   const elapsed = cfg.round.sec - game.timeLeft;
-  if (game.specialRequested && trySpecial(sp, elapsed, game.mood, cfg.special)) {
+  if (game.specialRequested && trySpecial(sp, elapsed, cfg.special)) {
     emit(game, 'special');
     game.popups.push({ text: '必殺！', x: game.toy.x, y: game.toy.y - 30, t: 0, big: true });
-  } else if (game.specialRequested) emit(game, 'specialNo');
+  }
   game.specialRequested = false;
 }
 
