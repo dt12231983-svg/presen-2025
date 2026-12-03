@@ -29,7 +29,12 @@ export function soundForEvent(e) {
     case 'jump':
       return 'pounce';
     case 'drop':
+    case 'count':
       return 'ui';
+    case 'go':
+      return 'combo';
+    case 'special':
+      return 'moodup';
     case 'catch':
     case 'timeup':
     case 'combo':

@@ -99,13 +99,13 @@ test('プレイ中に鳴き声・アイテムの予告と出現、捕まると c
 
 test('老猫の座り込み・コンボ・ハイスコア更新のイベント', () => {
   const g = createGame(() => 0.5, { age: 'senior', coat: 'black' });
-  assert.ok(collect(g, 3).some((e) => e.type === 'sit'));
+  assert.ok(collect(g, 3 + CONFIG.round.readySec).some((e) => e.type === 'sit'));
 
   // 得意な「円を描く」でドラッグし続けるとコンボのイベントが出る
   const c = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
   c.favorites = ['circle'];
   const combos = [];
-  for (let i = 0; i < 60 * 5; i++) {
+  for (let i = 0; i < 60 * (5 + CONFIG.round.readySec); i++) {
     const a = (i / 60) * 2 * Math.PI;
     keepCatAway(c); // 捕まらないよう猫を隅に置き続ける
     update(c, DT, { target: { x: 240 + 80 * Math.cos(a), y: 350 + 80 * Math.sin(a) }, dragging: true, tapped: i === 0 });
@@ -117,7 +117,8 @@ test('老猫の座り込み・コンボ・ハイスコア更新のイベント',
   const st = { getItem: () => null, setItem() {} };
   const o = createGame(() => 0.5, { age: 'adult', coat: 'mike' }, CONFIG, st);
   collect(o, CONFIG.round.readySec + 0.1);
-  o.stamina = 0.01;
+  o.round = CONFIG.round.count; // 最終ラウンド
+  o.timeLeft = 0.01;
   o.score.raw = 100;
   collect(o, 0.1);
   assert.equal(o.phase, 'result');

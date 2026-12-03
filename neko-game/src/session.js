@@ -1,8 +1,5 @@
-// 1ゲーム分の進行：スタミナ・難易度・台詞の出し分け・ハイスコア（純ロジック）
+// 1ゲーム分の進行：難易度・台詞の出し分け・ハイスコア（純ロジック）
 import { CONFIG } from './config.js';
-
-/** スタミナを減らす（0未満にしない） */
-export const spendStamina = (stamina, sec) => Math.max(0, stamina - sec);
 
 /** ラウンド係数：ラウンドが進むほど猫が速くなる（1ラウンド目は1.0） */
 export function roundSpeedFactor(round, cfg = CONFIG.difficulty) {

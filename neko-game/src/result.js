@@ -2,7 +2,6 @@
 import { CONFIG } from './config.js';
 import { drawCat } from './catSprite.js';
 import { UI, text } from './ui.js';
-import { emoji } from './icons.js';
 
 const MOOD_FACE = { low: 0, mid: 2, high: 3 }; // リザルトの台詞→猫の表情
 
@@ -65,12 +64,10 @@ export function drawResult(ctx, game, cfg = CONFIG) {
   text(ctx, title, cx, p.y + 56, 28, c.text, 'center', 900);
   text(ctx, `${r.roundScore} 点`, cx, p.y + 146, 48, c.gaugeHigh, 'center', 900);
   text(ctx, `🔥${r.maxCombo}　　Σ ${game.totalScore}`, cx, p.y + 186, 16, c.text, 'center', 900);
-  const pen = r.reason === 'caught' ? `  −${cfg.stamina.caughtPenaltySec}` : '';
-  emoji(ctx, '⏱️', cx - 60, p.y + 208, 16);
-  text(ctx, `${formatTime(r.stamina)}${pen}`, cx - 46, p.y + 214, 15, r.reason === 'caught' ? c.warn : c.sub, 'left', 900);
+  text(ctx, `R${game.round}/${cfg.round.count}`, cx, p.y + 214, 16, c.sub, 'center', 900);
   drawCatsRow(ctx, game, cx, p.y + 290, r.mood);
   bubble(ctx, game.age.lines[r.mood], cx, p.y + 366);
-  text(ctx, game.stamina > 0 ? '👆 ▶' : '👆 🏆', cx, p.y + p.h - 14, 18, c.sub, 'center', 900);
+  text(ctx, game.round < cfg.round.count ? '👆 ▶' : '👆 🏆', cx, p.y + p.h - 14, 18, c.sub, 'center', 900);
 }
 
 /** ゲーム終了：合計・ハイスコア */

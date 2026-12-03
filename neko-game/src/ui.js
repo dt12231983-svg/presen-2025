@@ -5,9 +5,9 @@ import { drawSpeedMeter, drawSitBubbles } from './meter.js';
 import { drawTitle } from './title.js';
 import { drawResult, drawGameOver } from './result.js';
 import { emoji, drawPatternIcon, drawToyIcon, drawItemIcon } from './icons.js';
-import { drawControlHint, drawGiveUpButton } from './hint.js';
+import { drawControlHint, drawGiveUpButton, drawSpecialButton, drawCountdown } from './hint.js';
 
-export { giveUpHit } from './hint.js';
+export { giveUpHit, specialHit } from './hint.js';
 
 export const UI = {
   colors: {
@@ -28,7 +28,7 @@ export const UI = {
   blinkHz: 6, // 消える前・予告の点滅の速さ
   font: '"Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif',
   gauge: { x: 24, y: 24, w: 432, h: 22, heartW: 30 },
-  stamina: { x: 48, y: 8, w: 408, h: 9, lowSec: 30 }, // lowSec 以下で赤くする
+  timer: { x: 48, y: 8, w: 408, h: 9, lowSec: 10 }, // ラウンドの残り時間。lowSec 以下で赤くする
   mute: { x: 452, y: 776, r: 20 }, // ミュートボタン（右下）
   chip: { y: 84, h: 30, w: 52, gap: 8, labelW: 60 }, // 得意な動きの札（絵）
   hudH: 130, // HUD の高さ（この下が部屋）
@@ -42,15 +42,20 @@ export function text(ctx, str, x, y, size, color, align = 'left', weight = 700) 
   ctx.fillText(str, x, y);
 }
 
-function drawStamina(ctx, game, cfg) {
+/** このラウンドの残り時間。✨の目印＝必殺技がたまるところ */
+function drawTimer(ctx, game, cfg) {
   const c = UI.colors;
-  const s = UI.stamina;
-  const low = game.stamina <= s.lowSec;
+  const s = UI.timer;
+  const low = game.timeLeft <= s.lowSec;
   emoji(ctx, '⏱️', UI.gauge.x + 8, s.y + 5, 13);
   ctx.fillStyle = c.gaugeBg;
   ctx.fillRect(s.x, s.y, s.w, s.h);
   ctx.fillStyle = low ? c.warn : c.place;
-  ctx.fillRect(s.x, s.y, (s.w * game.stamina) / cfg.stamina.totalSec, s.h);
+  ctx.fillRect(s.x, s.y, (s.w * game.timeLeft) / cfg.round.sec, s.h);
+  const mx = s.x + (s.w * (cfg.round.sec - cfg.special.chargeSec)) / cfg.round.sec;
+  ctx.fillStyle = c.text;
+  ctx.fillRect(mx - 1, s.y - 2, 2, s.h + 4);
+  if (!game.special.used) emoji(ctx, '✨', mx, s.y + s.h + 6, 11);
 }
 
 /** 上の帯：時間・興奮ゲージ（ハート）・おもちゃ・得意な動き（絵）。文字は少なく */
@@ -58,7 +63,7 @@ function drawHud(ctx, game, cfg) {
   const c = UI.colors;
   const g = UI.gauge;
   const W = cfg.world.width;
-  drawStamina(ctx, game, cfg);
+  drawTimer(ctx, game, cfg);
   const v = game.excitement.value / cfg.excitement.max;
   const gx = g.x + g.heartW;
   const gw = g.w - g.heartW;
@@ -90,7 +95,7 @@ function drawHud(ctx, game, cfg) {
     ctx.globalAlpha = 1;
     emoji(ctx, '❤️', W - g.x - 40, ty, 14);
   }
-  text(ctx, `R${game.round}`, W - g.x, 70, 14, c.sub, 'right', 900);
+  text(ctx, `R${game.round}/${cfg.round.count}`, W - g.x, 70, 14, c.sub, 'right', 900);
   if (game.excitement.fatigue < UI.fatigueHint) emoji(ctx, '🥱', W - g.x - 40, 64, 20);
 
   // スコアとコンボ
@@ -210,7 +215,7 @@ function drawScene(ctx, game, cfg) {
   ctx.fillRect(0, 0, width, height);
   if (game.phase === 'title') return drawTitle(ctx, game, cfg);
 
-  drawField(ctx, game, cfg, { colors: UI.colors, text, blinkHz: UI.blinkHz });
+  drawField(ctx, game, cfg, { colors: UI.colors, text, emoji, blinkHz: UI.blinkHz });
   ctx.fillStyle = UI.colors.bg;
   ctx.fillRect(0, 0, width, UI.hudH);
   drawHud(ctx, game, cfg);
@@ -218,7 +223,12 @@ function drawScene(ctx, game, cfg) {
     drawSpeedMeter(ctx, game, cfg);
     drawSitBubbles(ctx, game, cfg);
   }
-  if (game.phase === 'ready') drawControlHint(ctx, game, cfg, { colors: UI.colors, text });
+  const ui = { colors: UI.colors, text };
+  if (game.phase === 'ready') drawControlHint(ctx, game, cfg, ui);
+  if (game.phase === 'ready' || game.phase === 'play') {
+    drawSpecialButton(ctx, game, cfg, ui);
+    drawCountdown(ctx, game, cfg, ui);
+  }
   if (game.phase === 'result') drawResult(ctx, game, cfg);
   if (game.phase === 'gameover') drawGameOver(ctx, game, cfg);
 }

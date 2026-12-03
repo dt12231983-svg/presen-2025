@@ -117,7 +117,7 @@ test('飛びかかりは、逃げなければじゃらしに届く', () => {
 
 test('ダブルタップで引き上げると近くの猫がジャンプし、外れるとボーナス', () => {
   const g = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
-  for (let i = 0; i < 80; i++) update(g, DT, idle);
+  for (let i = 0; i < (CONFIG.round.readySec + 0.1) / DT; i++) update(g, DT, idle);
   g.cat.x = g.toy.x - 120;
   g.cat.y = F.floorY;
   g.cat.onGround = true;
@@ -145,7 +145,7 @@ test('むずかしい：3匹（子猫・成猫・老猫）、得点×1.8、ど�
   assert.equal(new Set(g.cats.map((c) => c.coat)).size, 3, '柄は別々');
   assert.equal(g.cats[0].coat, 'black');
   assert.equal(g.age.scoreMul, 1.8);
-  for (let i = 0; i < 80; i++) update(g, DT, idle);
+  for (let i = 0; i < (CONFIG.round.readySec + 0.1) / DT; i++) update(g, DT, idle);
   putCatOnToy(g, g.cats[2]);
   g.cats[2].sit.sitting = false;
   update(g, DT, idle);

@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { createGame, update } from './game.js';
 import { createInput } from './input.js';
-import { draw, muteHit, giveUpHit } from './ui.js';
+import { draw, muteHit, giveUpHit, specialHit } from './ui.js';
 import { createAudio } from './audio.js';
 import { loadAssets } from './assets.js';
 import { titleHitTest } from './title.js';
@@ -59,8 +59,13 @@ document.addEventListener('visibilitychange', () => audio.setPaused(document.hid
 
 // 「あきらめる」：1回目で確認表示、giveUpConfirmSec 秒以内にもう一度で終了
 const giveUp = { armedAt: -Infinity, pending: false };
+let specialPending = false; // 必殺技ボタン
 const playing = () => game.phase === 'ready' || game.phase === 'play';
 const input = createInput(canvas, toWorld, CONFIG, (pos) => {
+  if (game.phase === 'play' && specialHit(pos)) {
+    specialPending = true;
+    return true;
+  }
   if (playing() && giveUpHit(pos)) {
     const t = performance.now() / 1000;
     if (t - giveUp.armedAt <= CONFIG.giveUpConfirmSec) giveUp.pending = true;
@@ -83,6 +88,8 @@ function frame(now) {
   if (view.landscape) inp.taps = []; // 横向きの案内中は操作しない
   if (game.phase === 'title') inp.actions = inp.taps.map((p) => titleHitTest(p)).filter(Boolean);
   inp.giveUp = giveUp.pending;
+  inp.special = specialPending;
+  specialPending = false;
   giveUp.pending = false;
   if (!playing()) giveUp.armedAt = -Infinity;
   const armed = performance.now() / 1000 - giveUp.armedAt <= CONFIG.giveUpConfirmSec;

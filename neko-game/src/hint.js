@@ -1,17 +1,77 @@
 // 絵で見せる操作説明（ラウンド開始前）と「あきらめる」ボタン
 import { drawCat } from './catSprite.js';
 import { emoji, arrow, drawToyIcon } from './icons.js';
+import { specialState, specialCharge } from './special.js';
 
 export const HINT = {
   panelW: 140, // 操作の絵1枚の幅
   gap: 10,
   giveUp: { x: 34, y: 776, r: 22 }, // あきらめる（左下。ミュートは右下）
+  special: { x: 240, y: 758, r: 32 }, // 必殺技（下のまん中）
+  count: { y: 590, r: 70 }, // カウントダウンの数字
 };
 
 /** あきらめるボタンの当たり判定 */
 export function giveUpHit(pos) {
   const g = HINT.giveUp;
   return Math.hypot(pos.x - g.x, pos.y - g.y) <= g.r + 4;
+}
+
+/** 必殺技ボタンの当たり判定 */
+export function specialHit(pos) {
+  const b = HINT.special;
+  return Math.hypot(pos.x - b.x, pos.y - b.y) <= b.r + 6;
+}
+
+/** 必殺技ボタン：たまるまでは灰色の輪が満ちていく。たまったら金色に光る。猫が乗り気でないと💤 */
+export function drawSpecialButton(ctx, game, cfg, ui) {
+  const { x, y, r } = HINT.special;
+  const c = ui.colors;
+  const elapsed = game.phase === 'play' ? cfg.round.sec - game.timeLeft : 0;
+  const st = specialState(game.special, elapsed, game.mood ?? 0, cfg.special);
+  if (st === 'used') return;
+  const ready = st === 'ready';
+  const pulse = ready ? 1 + 0.08 * Math.sin(game.time * 8) : 1;
+  ctx.fillStyle = ready ? '#ffd23f' : st === 'active' ? '#b9a5ff' : c.white;
+  ctx.beginPath();
+  ctx.arc(x, y, r * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = c.gaugeBg;
+  ctx.beginPath();
+  ctx.arc(x, y, r - 3, 0, Math.PI * 2);
+  ctx.stroke();
+  const p = st === 'active' ? game.special.activeT / cfg.special.invisibleSec : specialCharge(elapsed, cfg.special);
+  ctx.strokeStyle = st === 'charging' ? c.fav : st === 'active' ? '#7a5cff' : '#ff9f1c';
+  ctx.beginPath();
+  ctx.arc(x, y, r - 3, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = st === 'charging' ? 0.35 : 1;
+  emoji(ctx, '✨', x, y, 30);
+  ctx.globalAlpha = 1;
+  if (st === 'charging') ui.text(ctx, `${Math.ceil(cfg.special.chargeSec - elapsed)}`, x, y + 8, 20, c.text, 'center', 900);
+  if (st === 'sleepy') emoji(ctx, '💤', x + r - 4, y - r + 4, 20);
+}
+
+/** カウントダウン（3・2・1）と「スタート！」 */
+export function drawCountdown(ctx, game, cfg, ui) {
+  const { width } = cfg.world;
+  const k = HINT.count;
+  if (game.phase === 'ready') {
+    const n = Math.ceil(cfg.round.readySec - game.phaseTime);
+    const f = n - (cfg.round.readySec - game.phaseTime); // 0→1（数字が出てからの進み）
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = ui.colors.white;
+    ctx.beginPath();
+    ctx.arc(width / 2, k.y, k.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ui.text(ctx, `${n}`, width / 2, k.y + 40 * (1.4 - 0.4 * f), 110 * (1.4 - 0.4 * f), ui.colors.gaugeHigh, 'center', 900);
+  } else if (game.phase === 'play' && game.phaseTime < cfg.round.goSec) {
+    ctx.globalAlpha = 1 - game.phaseTime / cfg.round.goSec;
+    ui.text(ctx, 'スタート！', width / 2, k.y + 20, 56, ui.colors.gaugeHigh, 'center', 900);
+    ctx.globalAlpha = 1;
+  }
 }
 
 /** 白旗のボタン。armed（1回押した）なら赤くして「もう1回」を知らせる */
@@ -56,7 +116,7 @@ export function drawControlHint(ctx, game, cfg, ui) {
   ctx.lineWidth = 2;
   ctx.strokeRect(4, k.top, width - 8, k.bottom - k.top);
   ctx.setLineDash([]);
-  ui.text(ctx, `ラウンド ${game.round}`, width / 2, k.top + 44, 30, c.text, 'center', 900);
+  ui.text(ctx, `ラウンド ${game.round}/${cfg.round.count}`, width / 2, k.top + 44, 30, c.text, 'center', 900);
 
   const W = HINT.panelW;
   const x0 = (width - (W * 3 + HINT.gap * 2)) / 2;

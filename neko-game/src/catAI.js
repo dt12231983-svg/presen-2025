@@ -57,7 +57,8 @@ function yankJump(cat, toy, peakY, env) {
 
 /**
  * 1フレーム分の判断。cat.vx を決め、跳ぶときは jump/pounce を呼ぶ。移動そのものは stepCat。
- * env: { toy, speed, mood(0〜3), rng, plats, cfg, lureX(気を取られた先のx|null), yankPeakY(引き上げた瞬間だけ) }
+ * env: { toy, speed, mood(0〜3), rng, plats, cfg, lureX(気を取られた先のx|null), yankPeakY(引き上げた瞬間だけ),
+ *        blind(必殺技でじゃらしが見えない) }
  * 返り値: イベント [{ type: 'wiggle'|'pounce'|'jump'|'dodge'|'jumpmiss' }]
  */
 export function thinkCat(cat, env, dt) {
@@ -90,6 +91,18 @@ export function thinkCat(cat, env, dt) {
     cat.stateT = R.recoverSec;
     cat.tag = null;
     cat.vx *= 0.3;
+    return ev;
+  }
+
+  // 必殺技：じゃらしを見失って、その場でキョロキョロ
+  if (env.blind) {
+    cat.state = 'chase';
+    cat.vx *= Math.exp(-6 * dt);
+    cat.searchT = (cat.searchT ?? 0) + dt;
+    if (cat.searchT >= cfg.special.searchTurnSec) {
+      cat.searchT = 0;
+      cat.facing = -cat.facing;
+    }
     return ev;
   }
 

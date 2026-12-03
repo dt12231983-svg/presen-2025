@@ -87,7 +87,8 @@ function botInput(g, s, rng, st) {
   const n = s.noise * 30;
   const p = { x: st.cx + o.x + (rng() - 0.5) * n, y: st.cy + o.y + (rng() - 0.5) * n };
   const yank = !threat && near.onGround && Math.abs(near.x - toy.x) < 150 && rng() < s.yank * DT * 3;
-  return { target: fieldToControl(p, g.camX), dragging: !holding, tapped: false, yank, holding, down: true };
+  const special = s.yank > 0; // 必殺技はたまったらすぐ使う（下手なボットは使わない）
+  return { target: fieldToControl(p, g.camX), dragging: !holding, tapped: false, yank, holding, down: true, special };
 }
 
 function playGame(ageKey, seed) {

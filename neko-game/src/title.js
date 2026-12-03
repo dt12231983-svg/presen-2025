@@ -92,7 +92,7 @@ export function drawTitle(ctx, game, cfg = CONFIG) {
     }
   }
   emoji(ctx, '⏱️', W / 2 - 110, 716, 18);
-  text(ctx, formatTime(cfg.stamina.totalSec), W / 2 - 94, 722, 16, c.sub, 'left', 900);
+  text(ctx, `${formatTime(cfg.round.sec)} ×${cfg.round.count}`, W / 2 - 94, 722, 16, c.sub, 'left', 900);
   emoji(ctx, '👑', W / 2 + 10, 716, 18);
   text(ctx, `${game.highScore}`, W / 2 + 26, 722, 16, c.sub, 'left', 900);
 }

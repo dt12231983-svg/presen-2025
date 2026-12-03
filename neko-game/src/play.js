@@ -5,7 +5,7 @@ import { stepCat, catches, updateSit } from './cat.js';
 import { thinkCat } from './catAI.js';
 import { updateScore, addBonus } from './score.js';
 import { updateItems, nearestItem, placeMultiplier, catTarget, updateHide } from './items.js';
-import { spendStamina } from './session.js';
+import { trySpecial, updateSpecial } from './special.js';
 import { yankPeakY } from './toy.js';
 import { emit, meowLevel, randIn } from './game.js';
 
@@ -36,11 +36,23 @@ function lureAlert(game, cat, lure, cfg) {
   cat.lureSeen = game.time;
 }
 
+/** 必殺技：押されたら発動（使えないときは何もしない）。最中は興奮度をマックスに保つ */
+function useSpecial(game, cfg) {
+  const sp = game.special;
+  const elapsed = cfg.round.sec - game.timeLeft;
+  if (game.specialRequested && trySpecial(sp, elapsed, game.mood, cfg.special)) {
+    emit(game, 'special');
+    game.popups.push({ text: '必殺！', x: game.toy.x, y: game.toy.y - 30, t: 0, big: true });
+  } else if (game.specialRequested) emit(game, 'specialNo');
+  game.specialRequested = false;
+}
+
 /** 返り値: ラウンドが終わる理由 'caught' | 'timeout'、続くなら null */
 export function updatePlay(game, dt, cfg = CONFIG) {
-  game.stamina = spendStamina(game.stamina, dt);
-  if (game.stamina <= 0) return 'timeout';
+  game.timeLeft = Math.max(0, game.timeLeft - dt);
+  if (game.timeLeft <= 0) return 'timeout';
   const toy = game.toy;
+  useSpecial(game, cfg);
   const cats = game.cats;
   const favToy = game.setup.isFavoriteToy;
 
@@ -77,6 +89,9 @@ export function updatePlay(game, dt, cfg = CONFIG) {
     dt,
     cfg.excitement,
   );
+  const blind = game.special.activeT > 0; // 必殺技の最中：じゃらしが見えない
+  if (blind) game.excitement.value = cfg.excitement.max;
+  updateSpecial(game.special, dt);
   game.speedMul = catSpeed(1, game.excitement.value, cfg.excitement);
   const lv = moodLevel(game.excitement.value, cfg.excitement.moodLevels);
   if (lv > game.mood) emit(game, 'moodup', { level: lv });
@@ -115,7 +130,7 @@ export function updatePlay(game, dt, cfg = CONFIG) {
     lureAlert(game, cat, target?.lure ?? null, cfg);
     const env = {
       toy, cfg, rng: game.rng, plats: game.plats, mood: game.mood,
-      speed: cat.baseSpeed * game.speedMul, lureX: target?.lure ? target.x : null, yankPeakY: peak,
+      speed: cat.baseSpeed * game.speedMul, lureX: target?.lure ? target.x : null, yankPeakY: peak, blind,
     };
     for (const e of thinkCat(cat, env, dt)) {
       if (e.type === 'dodge') bonus(game, 'dodge', cat, cfg);
@@ -123,7 +138,7 @@ export function updatePlay(game, dt, cfg = CONFIG) {
       else emit(game, e.type);
     }
     stepCat(cat, dt, game.plats, cfg.cat, cfg.field);
-    if (catches(cat, toy, cfg.cat)) caught = true;
+    if (!blind && catches(cat, toy, cfg.cat)) caught = true;
   }
 
   const rec = cfg.cat.bonus.recoverPerSec * dt;

@@ -93,13 +93,13 @@ export const CONFIG = {
       name: 'まる', label: '子猫', desc: 'よく遊ぶ・すぐ興奮', excitementMul: 1.3, scoreMul: 0.7, basePointCap: 60,
       speedMul: 1.1, steer: 8, lureMul: 0.7, size: 0.8, sit: null, wiggleSec: 0.45, jumpMul: 1.1,
       // highScore: 「高得点」の台詞を出す得点（年齢倍率を掛けた後。tools/sim.mjs のボットの上位25〜40%くらい）
-      highScore: { round: 2500, game: 9000 },
+      highScore: { round: 2500, game: 6000 },
       lines: { caught: 'つかまえたにゃ！', high: 'たのしかったにゃー！もっかいやろー！', low: 'ねむくなっちゃったにゃ…' },
     },
     adult: {
       name: 'ココ', label: '成猫', desc: 'ふつう', excitementMul: 1.0, scoreMul: 1.0, basePointCap: 100,
       speedMul: 1.0, steer: 6, lureMul: 1.0, size: 1.0, sit: null, wiggleSec: 0.65, jumpMul: 1.0,
-      highScore: { round: 2500, game: 14000 },
+      highScore: { round: 2500, game: 12000 },
       lines: { caught: 'とったにゃ', high: 'なかなかやるにゃ', low: 'ちょっと物足りないにゃ' },
     },
     senior: {
@@ -107,7 +107,7 @@ export const CONFIG = {
       speedMul: 0.9, steer: 4, lureMul: 1.3, size: 1.1, wiggleSec: 0.7, jumpMul: 0.85,
       // じゃらしの速さ(直近1秒の平均px/s)がこの範囲を outSec 外れると座り込み、範囲内を recoverSec 続けると復帰
       sit: { minSpeed: 80, maxSpeed: 320, outSec: 1.6, recoverSec: 2.0 },
-      highScore: { round: 2800, game: 4000 },
+      highScore: { round: 2800, game: 5500 },
       lines: { caught: 'やっと…つかまえたにゃ', high: 'ふぅ…まだまだ現役にゃ', low: '……zzzにゃ', sit: 'ちょっと休憩にゃ…' },
     },
   },
@@ -121,7 +121,7 @@ export const CONFIG = {
       label: 'むずかしい', desc: '3匹いっしょ・得点×1.8',
       profile: {
         name: '3匹', label: 'むずかしい', excitementMul: 1.0, scoreMul: 1.8, basePointCap: 100, sit: null,
-        highScore: { round: 600, game: 5000 },
+        highScore: { round: 600, game: 3000 },
         lines: { caught: 'つかまえたにゃ！', high: '3匹ともごきげんにゃ！', low: 'みんな飽きちゃったにゃ…' },
       },
       startXs: [180, 420, 1020], // 3匹の最初の位置
@@ -144,10 +144,9 @@ export const CONFIG = {
   toySpecialtyMul: 1.25,
 
   // スタミナ＝1ゲームの持ち時間（全猫共通・全ラウンド共通で消費）
-  stamina: {
-    totalSec: 180,
-    caughtPenaltySec: 10, // 捕まったときに減る量（仮値）
-  },
+  // 必殺技：ラウンド開始から chargeSec 秒でたまる（1ラウンド1回）。
+  // 猫が minMood 以上（興味あり〜興奮）のときだけ使える。じゃらしが invisibleSec 秒見えなくなり、興奮度がマックスに
+  special: { chargeSec: 30, invisibleSec: 4, minMood: 1, searchTurnSec: 0.5 },
 
   // ラウンドが進むほど難しく（仮：猫の速さ +5%/ラウンド）
   difficulty: { catSpeedPerRound: 0.05 },
@@ -170,7 +169,10 @@ export const CONFIG = {
   },
 
   round: {
-    readySec: 1.2, // 開始前の待ち時間
+    sec: 60, // 1ラウンドの長さ（捕まったらそこで終わり）
+    count: 3, // 1ゲームのラウンド数
+    readySec: 3, // 開始前のカウントダウン（3・2・1）
+    goSec: 0.7, // 「スタート！」を出す長さ
     restartDelaySec: 0.6, // リザルト・ゲーム終了画面でタップを受け付けるまで
     twoFavoritesChance: 0.5, // 得意な動かし方が2つになる確率
   },

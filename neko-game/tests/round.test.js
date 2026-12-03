@@ -84,7 +84,7 @@ test('老猫：速すぎ・遅すぎが続くと座り込み、ちょうどよ�
 
 test('座り込み中の老猫は追わず、得点が入らず、興奮度が下がる', () => {
   const g = createGame(() => 0.5, { age: 'senior', coat: 'black' });
-  for (let i = 0; i < 60 * 3; i++) update(g, 1 / 60, idle); // 放置→遅すぎて座り込み
+  for (let i = 0; i < 60 * (3 + CONFIG.round.readySec); i++) update(g, 1 / 60, idle); // 放置→遅すぎて座り込み
   assert.equal(g.cat.sit.sitting, true);
   g.excitement.value = 50;
   g.score.raw = 10;

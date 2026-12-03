@@ -143,18 +143,23 @@ function drawCats(ctx, game, cfg, playing) {
   for (const cat of game.cats) {
     const { R, c } = catDrawCenter(cat, cfg);
     const sitting = cat.sit.sitting;
-    const lookAt = (playing && cat.lure) || game.toy;
+    const blind = playing && game.special.activeT > 0; // 必殺技：見失ってキョロキョロ
+    const lookAt = blind ? { x: cat.x + cat.facing * 120, y: cat.y - 90 } : (playing && cat.lure) || game.toy;
     drawCat(ctx, c, { radius: R, age: cat.ageKey, coat: cat.coat, sitting, pose: catPose(cat), mood: game.mood, time: game.time, lookAt });
   }
 }
 
-function drawMarks(ctx, game, cfg) {
+function drawMarks(ctx, game, cfg, ui) {
   for (const cat of game.cats) {
     const { R, c } = catDrawCenter(cat, cfg);
     drawCatMarks(ctx, c, R, cat.ageKey, {
       lure: cat.lure, lureAge: game.time - cat.lureSince, mood: game.mood, matched: game.matched,
       sitting: cat.sit.sitting, pose: catPose(cat), time: game.time,
     });
+    if (game.special.activeT > 0) {
+      const y = catHeadTop(c, R, cat.ageKey) - 18 - 4 * Math.abs(Math.sin(game.time * 6));
+      ui.emoji(ctx, '❓', cat.x, y, 26);
+    }
   }
 }
 
@@ -181,7 +186,7 @@ function drawTrail(ctx, game) {
 function drawPopups(ctx, game, ui) {
   for (const p of game.popups) {
     ctx.globalAlpha = Math.max(0, 1 - p.t / 1.2);
-    ui.text(ctx, p.text, p.x, p.y - p.t * 40, 20, C.popup, 'center', 900);
+    ui.text(ctx, p.text, p.x, p.y - p.t * 40, p.big ? 40 : 20, C.popup, 'center', 900);
   }
   ctx.globalAlpha = 1;
 }
@@ -205,7 +210,7 @@ function drawOffscreen(ctx, game, cfg, ui) {
   }
 }
 
-/** 部屋の全部。ui: { colors, text, blinkHz }（ui.js から渡す） */
+/** 部屋の全部。ui: { colors, text, emoji, blinkHz }（ui.js から渡す） */
 export function drawField(ctx, game, cfg = CONFIG, ui) {
   const playing = game.phase === 'play';
   ctx.save();
@@ -216,8 +221,12 @@ export function drawField(ctx, game, cfg = CONFIG, ui) {
   drawCats(ctx, game, cfg, playing);
   if (playing) drawTrail(ctx, game);
   const anchor = game.finger ? { x: game.camX + game.finger.x, y: game.finger.y } : { x: game.toy.bx, y: cfg.field.top };
+  const ghost = playing && game.special.activeT > 0; // 必殺技：猫には見えない（自分には薄く見える）
+  if (ghost) ctx.globalAlpha = 0.3;
   drawToy(ctx, game.toy, game.setup.toy, anchor, cfg);
-  if (playing) drawMarks(ctx, game, cfg);
+  ctx.globalAlpha = 1;
+  if (ghost) ui.emoji(ctx, '✨', game.toy.x + 14 * Math.sin(game.time * 9), game.toy.y - 20, 18);
+  if (playing) drawMarks(ctx, game, cfg, ui);
   drawPopups(ctx, game, ui);
   ctx.restore();
   if (game.finger) {

@@ -5,7 +5,8 @@ import { createCat } from './cat.js';
 import { createScore, finalizeRound } from './score.js';
 import { createItemState, createHide } from './items.js';
 import { drawRoundSetup, toyBoosts } from './round.js';
-import { spendStamina, roundSpeedFactor, mood, loadHighScore, recordHighScore } from './session.js';
+import { roundSpeedFactor, mood, loadHighScore, recordHighScore } from './session.js';
+import { createSpecial } from './special.js';
 import { platforms, controlToField, updateCamera, centerCamera } from './field.js';
 import { createToy, setToyTarget, startYank, updateToy } from './toy.js';
 import { updatePlay } from './play.js';
@@ -37,12 +38,11 @@ export const randIn = (rng, [lo, hi]) => lo + (hi - lo) * rng();
 /** 音や演出のきっかけ。main.js が毎フレーム読み出す */
 export const emit = (game, type, data = {}) => game.events.push({ type, ...data });
 
-/** 新しいゲーム（スタミナ満タン・合計0）を始める */
+/** 新しいゲーム（ラウンド1・合計0）を始める */
 export function startGame(game, cfg = CONFIG) {
   game.round = 0;
   game.totalScore = 0;
   game.bestCombo = 0;
-  game.stamina = cfg.stamina.totalSec;
   game.lastResult = null;
   game.gameResult = null;
   startRound(game, cfg);
@@ -77,6 +77,9 @@ export function startRound(game, cfg = CONFIG) {
   game.plats = platforms(cfg.field);
   game.cats = createCats(game, cfg);
   game.cat = game.cats[0]; // 1匹目（ふつうは唯一の猫）
+  game.timeLeft = cfg.round.sec; // このラウンドの残り時間
+  game.special = createSpecial();
+  game.countShown = null; // カウントダウンで最後に出した数
   game.waitInput = true; // ラウンド開始のタップ位置にじゃらしが飛ばないよう、次の操作まで待つ
   game.toy = createToy(cfg);
   game.camX = centerCamera((game.toy.x + game.cats[hard ? 1 : 0].x) / 2, cfg);
@@ -116,7 +119,7 @@ function updateTitle(game, actions, cfg) {
  * 1フレーム進める。
  * input: { target: 指の位置(画面の座標)|null, dragging, tapped, yank, holding, down, actions }
  *   yank: ダブルタップ（引き上げ／下ろす）、holding: 長押し中（小刻みにゆらす）、actions: タイトル画面で押されたボタン
- *   giveUp: 「あきらめる」が押された（確認済み）
+ *   giveUp: 「あきらめる」が押された（確認済み）、special: 必殺技ボタンが押された
  */
 export function update(game, dt, input, cfg = CONFIG) {
   game.events = [];
@@ -129,7 +132,7 @@ export function update(game, dt, input, cfg = CONFIG) {
     if (!input.tapped || game.phaseTime < cfg.round.restartDelaySec) return;
     emit(game, 'ui');
     if (game.phase === 'gameover') game.phase = 'title';
-    else if (game.stamina > 0) startRound(game, cfg);
+    else if (game.round < cfg.round.count) startRound(game, cfg);
     else finishGame(game, cfg);
     game.phaseTime = 0;
     return;
@@ -157,23 +160,30 @@ export function update(game, dt, input, cfg = CONFIG) {
   while (game.samples.length && game.samples[0].t < cutoff) game.samples.shift();
 
   if (game.phase === 'ready') {
+    // 3・2・1 のカウントダウン
+    const n = Math.ceil(cfg.round.readySec - game.phaseTime);
+    if (n > 0 && n !== game.countShown) {
+      game.countShown = n;
+      emit(game, 'count', { n });
+    }
     if (game.phaseTime >= cfg.round.readySec) {
       game.phase = 'play';
       game.phaseTime = 0;
+      emit(game, 'go');
     }
     return;
   }
+  game.specialRequested = !!input.special;
   const end = updatePlay(game, dt, cfg);
   if (end) endRound(game, end, cfg);
 }
 
 /** ラウンド終了：得点を確定して合計に加算。reason: 'caught' | 'timeout' */
 function endRound(game, reason, cfg) {
-  if (reason === 'caught') game.stamina = spendStamina(game.stamina, cfg.stamina.caughtPenaltySec);
   const r = finalizeRound(game.score, game.age.scoreMul);
   game.totalScore += r.roundScore;
   game.bestCombo = Math.max(game.bestCombo, r.maxCombo);
-  game.lastResult = { ...r, reason, stamina: game.stamina, mood: mood(r.roundScore, game.age.highScore.round) };
+  game.lastResult = { ...r, reason, timeLeft: game.timeLeft, mood: mood(r.roundScore, game.age.highScore.round) };
   game.phase = 'result';
   game.phaseTime = 0;
   emit(game, reason === 'caught' ? 'catch' : 'timeup');
