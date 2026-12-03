@@ -43,16 +43,16 @@ export function circle(ctx, x, y, r) {
   ctx.fill();
 }
 
-/** おもちゃ（ネズミ・ひも・じゃらし）。棒から垂れている */
-export function drawToy(ctx, toy, kind, cfg = CONFIG) {
+/** おもちゃ（ネズミ・ひも・じゃらし）。anchor（指 or 天井）からひもで垂れている */
+export function drawToy(ctx, toy, kind, anchor, cfg = CONFIG) {
   const c = SPRITE_COLORS;
-  const { width, height } = cfg.world;
   const r = cfg.toy.radius;
   ctx.strokeStyle = c.stick;
-  ctx.lineWidth = kind === 'string' ? 2 : 4;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(width + 20, height * 0.55);
-  ctx.quadraticCurveTo((toy.x + width) / 2, toy.y - 60, toy.x, toy.y);
+  ctx.moveTo(anchor.x, anchor.y);
+  const sag = (toy.x - anchor.x) * 0.3;
+  ctx.quadraticCurveTo((toy.x + anchor.x) / 2 - sag, (toy.y + anchor.y) / 2 + 10, toy.x, toy.y);
   ctx.stroke();
   const img = getImage(`toy_${kind}`);
   if (img) return drawImageAt(ctx, img, toy.x, toy.y, r * IMAGE_SCALE.toy);

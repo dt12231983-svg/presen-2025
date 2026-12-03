@@ -45,7 +45,8 @@ test('同時に出る数は上限まで、出現位置は範囲内で猫から�
     s = step(s, 1, rng, [cat]);
     assert.ok(s.list.length <= I.maxCount);
     for (const it of s.list) {
-      assert.ok(it.x >= I.area.minX && it.x <= I.area.maxX && it.y >= I.area.minY && it.y <= I.area.maxY);
+      assert.ok(it.x >= I.area.minX && it.x <= I.area.maxX);
+      assert.equal(it.y, CONFIG.field.floorY - I.types[it.type].radius, '床の上');
       assert.ok(it.life >= I.lifeSec[0] && it.life <= I.lifeSec[1]);
     }
   }

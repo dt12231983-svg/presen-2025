@@ -1,68 +1,8 @@
-// 猫の全身（デフォルメ・横向き）。気分（0 たいくつ〜3 大興奮）を表情・耳・しっぽ・頭上のマークで見せる。
+// 猫の全身（デフォルメ・横向き）。姿勢：歩く・忍び寄る・おしりプリプリ・跳ぶ・おすわり。
 // assets/manifest.json に猫の画像があればそちらを使う（表情の差分は頭上のマークで補う）
 import { getImage } from './assets.js';
-import { SPRITE_COLORS, IMAGE_SCALE, drawImageAt, circle } from './sprites.js';
-
-const DARK = '#2f2a27';
-const WHITE = '#fffaf2';
-const ORANGE = '#e8a65a';
-export const CAT_COLORS = {
-  line: '#6b5444',
-  lineDark: '#14100e',
-  earInner: '#f6b8c2',
-  blush: 'rgba(242, 120, 140, 0.45)',
-  mouth: '#c9566a',
-  shade: 'rgba(0, 0, 0, 0.14)', // 奥側の足
-  alert: '#ffd23f',
-  alertLine: '#ef5b5b',
-  heart: '#ff6b8a',
-  note: '#d9822b',
-  bored: '#9a8a7a',
-};
-
-// 柄：head/body の模様は [色, x, y, 半径x, 半径y]（頭は頭の半径、体は猫の半径に対する割合）
-const COATS = {
-  mike: {
-    base: WHITE, tail: ORANGE, ears: [ORANGE, DARK],
-    head: [[ORANGE, -0.6, -0.6, 0.65, 0.6], [DARK, 0.65, -0.7, 0.45, 0.45]],
-    body: [[ORANGE, -0.25, -0.4, 0.5, 0.32], [DARK, -0.85, -0.05, 0.35, 0.35]],
-  },
-  white: { base: WHITE, tail: WHITE, ears: [WHITE, WHITE], head: [], body: [] },
-  black: { base: DARK, tail: DARK, ears: [DARK, DARK], head: [], body: [], eye: SPRITE_COLORS.eyeGold, line: CAT_COLORS.lineDark },
-  hachiware: {
-    base: WHITE, tail: DARK, ears: [DARK, DARK], hachi: DARK, head: [],
-    body: [[DARK, -0.2, -0.35, 0.85, 0.38]],
-  },
-};
-
-function ellipse(ctx, x, y, rx, ry) {
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function patches(ctx, list, k) {
-  for (const [color, x, y, rx, ry] of list) {
-    ctx.fillStyle = color;
-    ellipse(ctx, x * k, y * k, rx * k, ry * k);
-  }
-}
-
-/** 塗り＋模様＋輪郭をまとめて描く（path を2回使う） */
-function blob(ctx, path, coat, list, k, lineW) {
-  ctx.fillStyle = coat.base;
-  path();
-  ctx.fill();
-  ctx.save();
-  path();
-  ctx.clip();
-  patches(ctx, list, k);
-  ctx.restore();
-  ctx.strokeStyle = coat.line ?? CAT_COLORS.line;
-  ctx.lineWidth = lineW;
-  path();
-  ctx.stroke();
-}
+import { IMAGE_SCALE, drawImageAt } from './sprites.js';
+import { CAT_COLORS, COATS, ellipse, blob, head } from './catFace.js';
 
 function leg(ctx, coat, x0, y0, x1, y1, w, far) {
   ctx.strokeStyle = coat.line ?? CAT_COLORS.line;
@@ -107,142 +47,24 @@ function tail(ctx, coat, r, mood, t, sitting) {
   ctx.stroke();
 }
 
-function ears(ctx, coat, hr, mood) {
-  // 大興奮は耳を外へ倒す（狩りの顔）、たいくつは少し垂れる
-  const tilt = mood >= 3 ? 0.35 : mood === 0 ? 0.15 : 0;
-  [-1, 1].forEach((s, i) => {
-    ctx.save();
-    ctx.translate(s * hr * 0.5 + hr * 0.1, -hr * 0.55);
-    ctx.rotate(s * tilt);
-    const tri = (k) => {
-      ctx.beginPath();
-      ctx.moveTo(-hr * 0.38 * k, hr * 0.15);
-      ctx.lineTo(s * hr * 0.12 * k, -hr * 0.68 * k);
-      ctx.lineTo(hr * 0.38 * k, hr * 0.15);
-      ctx.closePath();
-    };
-    ctx.fillStyle = coat.ears[i];
-    tri(1);
-    ctx.fill();
-    ctx.strokeStyle = coat.line ?? CAT_COLORS.line;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = CAT_COLORS.earInner;
-    tri(0.55);
-    ctx.fill();
-    ctx.restore();
-  });
+function body(ctx, coat, r, cx, cy, rx, ry, lw) {
+  blob(ctx, () => {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  }, coat, coat.body, r, lw);
 }
 
-function eyes(ctx, coat, hr, mood, look, sleepy, closed) {
-  const c = SPRITE_COLORS;
-  const size = [0.2, 0.24, 0.27, 0.29][mood];
-  const pupil = [0.11, 0.13, 0.17, 0.23][mood]; // 興奮すると瞳孔が開く
-  for (const s of [-1, 1]) {
-    const ex = hr * 0.15 + s * hr * 0.38;
-    const ey = hr * 0.08;
-    if (closed) {
-      ctx.strokeStyle = c.eye;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(ex, ey - hr * 0.05, hr * 0.16, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-      continue;
-    }
-    ctx.fillStyle = coat.eye ?? c.eyeWhite;
-    circle(ctx, ex, ey, hr * size);
-    ctx.fillStyle = c.eye;
-    circle(ctx, ex + look.x * hr * 0.07, ey + look.y * hr * 0.07, hr * pupil);
-    ctx.fillStyle = c.eyeWhite;
-    circle(ctx, ex + hr * 0.05, ey - hr * 0.07, hr * 0.06); // ハイライト
-    if (mood >= 2) circle(ctx, ex - hr * 0.06, ey + hr * 0.06, hr * 0.03);
-    // まぶた：たいくつ・おっとり（老猫）は半分閉じる
-    const lid = mood === 0 ? 0.5 : sleepy && mood < 3 ? 0.3 : 0;
-    if (lid) {
-      ctx.fillStyle = coat.base;
-      ctx.fillRect(ex - hr * size - 1, ey - hr * size - 1, hr * size * 2 + 2, hr * size * 2 * lid + 1);
-      ctx.strokeStyle = coat.line ?? CAT_COLORS.line;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(ex - hr * size, ey - hr * size + hr * size * 2 * lid);
-      ctx.lineTo(ex + hr * size, ey - hr * size + hr * size * 2 * lid);
-      ctx.stroke();
-    }
-  }
-}
-
-function face(ctx, coat, hr, mood, look, opts) {
-  const c = SPRITE_COLORS;
-  const nx = hr * 0.15;
-  const ny = hr * 0.36;
-  if (mood >= 2 && !opts.sitting) {
-    ctx.fillStyle = CAT_COLORS.blush;
-    for (const s of [-1, 1]) ellipse(ctx, nx + s * hr * 0.62, ny + hr * 0.02, hr * 0.17, hr * 0.1);
-  }
-  eyes(ctx, coat, hr, mood, look, opts.age === 'senior', opts.sitting);
-  // 鼻と口（ω）。わくわく以上は口を開ける
-  ctx.fillStyle = c.pink;
-  ctx.beginPath();
-  ctx.moveTo(nx - hr * 0.07, ny - hr * 0.04);
-  ctx.lineTo(nx + hr * 0.07, ny - hr * 0.04);
-  ctx.lineTo(nx, ny + hr * 0.04);
-  ctx.fill();
-  if (mood >= 2 && !opts.sitting) {
-    ctx.fillStyle = CAT_COLORS.mouth;
-    ctx.beginPath();
-    ctx.arc(nx, ny + hr * 0.1, hr * (mood >= 3 ? 0.14 : 0.1), 0, Math.PI);
-    ctx.fill();
-  }
-  ctx.strokeStyle = coat.line ?? CAT_COLORS.line;
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.arc(nx - hr * 0.08, ny + hr * 0.05, hr * 0.08, 0, Math.PI);
-  ctx.moveTo(nx + hr * 0.16, ny + hr * 0.05);
-  ctx.arc(nx + hr * 0.08, ny + hr * 0.05, hr * 0.08, 0, Math.PI);
-  ctx.stroke();
-  // ひげ
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  for (const s of [-1, 1]) {
-    for (const k of [-1, 0, 1]) {
-      ctx.moveTo(nx + s * hr * 0.4, ny + k * hr * 0.06);
-      ctx.lineTo(nx + s * hr * 0.95, ny + k * hr * 0.16 - hr * 0.03);
-    }
-  }
-  ctx.stroke();
-}
-
-function head(ctx, coat, hr, mood, look, opts) {
-  ears(ctx, coat, hr, mood);
-  const path = () => {
-    ctx.beginPath();
-    ctx.ellipse(0, 0, hr * 1.1, hr * 0.95, 0, 0, Math.PI * 2);
-  };
-  blob(ctx, path, coat, coat.head, hr, 2);
-  if (coat.hachi) {
-    // ハチワレ：おでこから八の字に分かれる模様
-    ctx.save();
-    path();
-    ctx.clip();
-    ctx.fillStyle = coat.hachi;
-    ctx.beginPath();
-    ctx.moveTo(-hr * 1.2, hr * 0.2);
-    ctx.lineTo(hr * 0.15, -hr * 0.45);
-    ctx.lineTo(hr * 1.3, hr * 0.2);
-    ctx.lineTo(hr * 1.3, -hr * 1.2);
-    ctx.lineTo(-hr * 1.2, -hr * 1.2);
-    ctx.fill();
-    ctx.restore();
-    path();
-    ctx.strokeStyle = coat.line ?? CAT_COLORS.line;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-  face(ctx, coat, hr, mood, look, opts);
-}
+/** 姿勢ごとの体の形：体の中心・大きさ・足の付け根の高さ・頭の位置 */
+const POSES = {
+  walk: { cy: 0.3, rx: 0.82, ry: 0.46, top: 0.45, hx: 0.5, hy: -0.25, tilt: 0 },
+  stalk: { cy: 0.48, rx: 0.86, ry: 0.36, top: 0.58, hx: 0.6, hy: 0.08, tilt: 0 }, // 低く
+  wiggle: { cy: 0.42, rx: 0.84, ry: 0.4, top: 0.55, hx: 0.6, hy: 0.12, tilt: 0.22 }, // 頭を下げておしりを上げる
+  air: { cy: 0.2, rx: 0.98, ry: 0.38, top: 0.35, hx: 0.62, hy: -0.3, tilt: 0 }, // 伸びる
+};
 
 /**
- * 猫の全身。opts: { radius, age, coat, sitting, mood(0〜3), time, lookAt }
+ * 猫の全身。cat: {x, y(体の中心), facing, vx, vy, stride}
+ * opts: { radius, age, coat, sitting, pose('walk'|'stalk'|'wiggle'|'air'), mood(0〜3), time, lookAt }
  * 右向きで描き、左へ進むときは反転する（顔のパーツは頭ごと反転）
  */
 export function drawCat(ctx, cat, opts) {
@@ -254,8 +76,10 @@ export function drawCat(ctx, cat, opts) {
   const mood = opts.sitting ? 0 : opts.mood ?? 1;
   const t = opts.time ?? 0;
   const f = cat.facing < 0 ? -1 : 1;
-  const speed = Math.hypot(cat.vx ?? 0, cat.vy ?? 0);
-  const moving = Math.min(1, speed / 40);
+  const poseKey = opts.sitting ? 'sit' : opts.pose ?? 'walk';
+  const P = POSES[poseKey] ?? POSES.walk;
+  const speed = Math.abs(cat.vx ?? 0);
+  const moving = poseKey === 'air' ? 0 : Math.min(1, speed / 40);
   const ph = (cat.stride ?? 0) / (r * 0.5);
   const swing = Math.sin(ph) * r * 0.32 * moving;
   const bob = Math.abs(Math.sin(ph)) * r * 0.07 * moving;
@@ -266,38 +90,60 @@ export function drawCat(ctx, cat, opts) {
   const look = { x: dx / d, y: dy / d };
   const hr = r * (opts.age === 'kitten' ? 0.7 : 0.62); // 子猫は頭が大きめ
   const lw = Math.max(1.5, r * 0.06);
+  const legW = r * 0.24;
+  const foot = r * 0.88;
 
   ctx.save();
   ctx.translate(cat.x, cat.y);
   ctx.scale(f, 1);
-  // 影
-  ctx.fillStyle = 'rgba(61, 44, 30, 0.15)';
-  ellipse(ctx, -r * 0.15, r * 0.95, r * 1.0, r * 0.16);
-  tail(ctx, coat, r, mood, t, opts.sitting);
-  const legW = r * 0.24;
-  if (opts.sitting) {
+  if (poseKey !== 'air') {
+    ctx.fillStyle = 'rgba(61, 44, 30, 0.15)'; // 影
+    ellipse(ctx, -r * 0.15, r * 0.95, r * 1.0, r * 0.16);
+  }
+  if (poseKey === 'sit') {
     // おすわり：体を立てて前足をそろえる
-    blob(ctx, () => {
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.1, r * 0.35, r * 0.58, r * 0.58, 0, 0, Math.PI * 2);
-    }, coat, coat.body, r, lw);
-    leg(ctx, coat, r * 0.1, r * 0.4, r * 0.12, r * 0.88, legW, true);
-    leg(ctx, coat, r * 0.32, r * 0.4, r * 0.34, r * 0.88, legW, false);
+    tail(ctx, coat, r, mood, t, true);
+    body(ctx, coat, r, -r * 0.1, r * 0.35, r * 0.58, r * 0.58, lw);
+    leg(ctx, coat, r * 0.1, r * 0.4, r * 0.12, foot, legW, true);
+    leg(ctx, coat, r * 0.32, r * 0.4, r * 0.34, foot, legW, false);
     ctx.translate(r * 0.15, -r * 0.3);
+    head(ctx, coat, hr, mood, look, opts);
+    ctx.restore();
+    return;
+  }
+  if (poseKey === 'air') {
+    // 跳んでいる：進む向きに体を傾ける
+    const a = Math.atan2(cat.vy ?? 0, Math.abs(cat.vx ?? 0) + 1) * 0.5;
+    ctx.rotate(Math.max(-0.5, Math.min(0.5, a)));
+  }
+  // おしりプリプリ：おしりを上げて左右にふる（ブルブル）
+  const wig = poseKey === 'wiggle' ? Math.sin(t * 28) * r * 0.07 : 0;
+  ctx.save();
+  if (P.tilt) {
+    ctx.translate(r * 0.3, r * 0.5);
+    ctx.rotate(P.tilt);
+    ctx.translate(-r * 0.3 + wig, -r * 0.5);
+  }
+  tail(ctx, coat, r, poseKey === 'wiggle' ? 3 : mood, t, false);
+  const top = r * P.top - bob;
+  if (poseKey === 'air') {
+    // 前足は前へ、後ろ足は後ろへ伸ばす
+    leg(ctx, coat, -r * 0.7, top, -r * 1.15, r * 0.55, legW, true);
+    leg(ctx, coat, r * 0.3, top, r * 0.85, r * 0.2, legW, true);
+    body(ctx, coat, r, -r * 0.15, r * P.cy, r * P.rx, r * P.ry, lw);
+    leg(ctx, coat, -r * 0.5, top, -r * 1.0, r * 0.7, legW, false);
+    leg(ctx, coat, r * 0.5, top, r * 1.05, r * 0.35, legW, false);
   } else {
-    const top = r * 0.45 - bob;
-    const foot = r * 0.88;
     leg(ctx, coat, -r * 0.75, top, -r * 0.75 - swing, foot, legW, true); // 奥の後ろ足
     leg(ctx, coat, r * 0.25, top, r * 0.25 + swing, foot, legW, true); // 奥の前足
-    blob(ctx, () => {
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.2, r * 0.3 - bob, r * 0.82, r * 0.46, 0, 0, Math.PI * 2);
-    }, coat, coat.body, r, lw);
+    body(ctx, coat, r, -r * 0.2, r * P.cy - bob, r * P.rx, r * P.ry, lw);
     leg(ctx, coat, -r * 0.55, top, -r * 0.55 + swing, foot, legW, false); // 手前の後ろ足
-    leg(ctx, coat, r * 0.45, top, r * 0.45 - swing, foot, legW, false); // 手前の前足
-    const nod = mood >= 3 ? Math.sin(t * 10) * r * 0.04 : 0;
-    ctx.translate(r * 0.5, -r * 0.25 - bob + nod);
+    if (!P.tilt) leg(ctx, coat, r * 0.45, top, r * 0.45 - swing, foot, legW, false); // 手前の前足
   }
+  ctx.restore();
+  if (P.tilt) leg(ctx, coat, r * 0.45, r * P.top, r * 0.5, foot, legW, false); // 前足は床についたまま
+  const nod = mood >= 3 && poseKey === 'walk' ? Math.sin(t * 10) * r * 0.04 : 0;
+  ctx.translate(r * P.hx, r * P.hy - bob + nod);
   head(ctx, coat, hr, mood, look, opts);
   ctx.restore();
 }

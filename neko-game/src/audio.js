@@ -26,6 +26,8 @@ export function soundForEvent(e) {
       return `meow_${e.level}`;
     case 'gameover':
       return e.newRecord ? 'record' : 'gameover';
+    case 'jump':
+      return 'pounce';
     case 'catch':
     case 'timeup':
     case 'combo':
@@ -35,6 +37,10 @@ export function soundForEvent(e) {
     case 'ui':
     case 'lure':
     case 'moodup':
+    case 'wiggle':
+    case 'pounce':
+    case 'yank':
+    case 'bonus':
       return e.type;
     default:
       return null;

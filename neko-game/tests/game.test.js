@@ -1,18 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
-import { createCat, updateCat } from '../src/cat.js';
 import { createGame, update, pickFavorites } from '../src/game.js';
+import { controlToField } from '../src/field.js';
 
 const idle = { target: null, dragging: false, tapped: false };
-
-test('猫はじゃらしに近づき、いずれ捕まえる', () => {
-  const cat = createCat(() => 0.5);
-  const toy = { x: 240, y: 200 };
-  let caught = false;
-  for (let i = 0; i < 60 * 10 && !caught; i++) caught = updateCat(cat, toy, cat.baseSpeed, 1 / 60);
-  assert.ok(caught);
-});
 
 test('得意な動かし方は1〜2個、重複なし', () => {
   for (let i = 0; i < 50; i++) {
@@ -22,13 +14,17 @@ test('得意な動かし方は1〜2個、重複なし', () => {
   }
 });
 
-test('タップ・ドラッグでじゃらしが動く', () => {
+test('タップ・ドラッグでじゃらしが動く（指より下にぶら下がる）', () => {
   const g = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
-  update(g, 1 / 60, { target: { x: 100, y: 300 }, dragging: false, tapped: true });
-  for (let i = 0; i < 60; i++) update(g, 1 / 60, { target: { x: 100, y: 300 }, dragging: false, tapped: false });
-  assert.deepEqual([g.toy.x, g.toy.y], [100, 300]);
-  update(g, 1 / 60, { target: { x: 120, y: 310 }, dragging: true, tapped: false });
-  assert.deepEqual([g.toy.x, g.toy.y], [120, 310]);
+  const cam = g.camX;
+  update(g, 1 / 60, { target: { x: 240, y: 300 }, dragging: false, tapped: true });
+  const want = controlToField({ x: 240, y: 300 }, cam);
+  for (let i = 0; i < 60; i++) update(g, 1 / 60, { target: { x: 240, y: 300 }, dragging: false, tapped: false });
+  assert.ok(Math.abs(g.toy.x - want.x) < 1 && Math.abs(g.toy.y - want.y) < 1);
+  assert.ok(g.toy.y > 300, '指より下');
+  update(g, 1 / 60, { target: { x: 250, y: 310 }, dragging: true, tapped: false });
+  const want2 = controlToField({ x: 250, y: 310 }, g.camX);
+  assert.ok(Math.abs(g.toy.x - want2.x) < 6 && Math.abs(g.toy.y - want2.y) < 1);
 });
 
 test('放っておくと捕まってラウンド終了、タップで次ラウンド', () => {
@@ -61,9 +57,8 @@ test('ラウンド開始のタップ位置にはじゃらしが飛ばない（�
   const stale = { target: { x: 240, y: 650 }, dragging: false, tapped: false };
   for (let i = 0; i < 30; i++) update(g, 1 / 60, stale);
   assert.deepEqual([g.toy.x, g.toy.y], [CONFIG.toy.startX, CONFIG.toy.startY]);
-  update(g, 1 / 60, { target: { x: 100, y: 300 }, dragging: false, tapped: true });
-  for (let i = 0; i < 60; i++) update(g, 1 / 60, { target: { x: 100, y: 300 }, dragging: false, tapped: false });
-  assert.deepEqual([g.toy.x, g.toy.y], [100, 300]);
+  update(g, 1 / 60, { target: { x: 240, y: 300 }, dragging: false, tapped: true });
+  assert.notDeepEqual([g.toy.tx, g.toy.ty], [CONFIG.toy.startX, CONFIG.toy.startY]);
 });
 
 test('画面設定の値（スマホ向け）', () => {

@@ -1,5 +1,5 @@
 // 猫の頭上のマーク：気を取られたら「！」、気分（0〜3）でハート・音符・「…」
-import { CAT_COLORS } from './catSprite.js';
+import { CAT_COLORS } from './catFace.js';
 
 /** 頭の上の高さ（マークや吹き出しの位置合わせ用） */
 export function catHeadTop(cat, radius, age) {
@@ -42,13 +42,25 @@ function glyph(ctx, str, x, y, size, color, alpha = 1) {
 
 /**
  * 頭上のマーク。気を取られたら「！」、気分でハート・音符・「…」。
- * s: { lure: {x,y}|null, lureAge, mood, matched, sitting, time }
+ * s: { lure: {x,y}|null, lureAge, mood, matched, sitting, pose, time }
  */
 export function drawCatMarks(ctx, cat, radius, age, s) {
   if (s.sitting) return;
   const c = CAT_COLORS;
   const top = catHeadTop(cat, radius, age);
   const t = s.time;
+  if (s.pose === 'wiggle') {
+    // おしりプリプリ＝もうすぐ飛びかかる合図。赤い「!!」とおしりの横に「ぷりぷり」
+    const k = 1 + 0.15 * Math.sin(t * 25);
+    ctx.save();
+    ctx.translate(cat.x, top - 18);
+    ctx.scale(k, k);
+    glyph(ctx, '!!', 0, 0, 30, c.alertLine);
+    ctx.restore();
+    const back = cat.x - cat.facing * radius * 1.1;
+    glyph(ctx, 'ぷりぷり', back, cat.y - radius * 0.7 + Math.sin(t * 28) * 2, 13, c.alertLine);
+    return;
+  }
   if (s.lure) {
     // 気になる物へ点線を引き、頭の上に「！」
     ctx.strokeStyle = c.alertLine;

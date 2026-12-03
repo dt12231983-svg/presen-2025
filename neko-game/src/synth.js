@@ -63,6 +63,14 @@ export const SYNTH = {
   // 猫の気分が上がった（level: 1〜3。上がるほど高い）
   moodup: (ctx, out, { level = 1 } = {}) =>
     seq(ctx, out, [523, 659, 784, 1047].map((f) => f * (1 + (level - 1) * 0.125)), 0.06, { type: 'triangle', dur: 0.1, vol: 0.2 }),
+  // おしりプリプリ（飛びかかりの合図）：小刻みな「ぷるるる」
+  wiggle: (ctx, out) => seq(ctx, out, [330, 370, 330, 370, 330, 370], 0.06, { type: 'square', dur: 0.04, vol: 0.12 }),
+  // 飛びかかり・ジャンプ：シュッ
+  pounce: (ctx, out) => tone(ctx, out, { type: 'sawtooth', f0: 300, f1: 1400, dur: 0.16, vol: 0.12 }),
+  // 引き上げ：ヒュン
+  yank: (ctx, out) => tone(ctx, out, { type: 'triangle', f0: 600, f1: 2000, dur: 0.12, vol: 0.18 }),
+  // かわした・ジャンプさせたボーナス：キラリン
+  bonus: (ctx, out) => seq(ctx, out, [1047, 1319, 1568, 2093], 0.05, { type: 'triangle', dur: 0.1, vol: 0.2 }),
   record: (ctx, out) => seq(ctx, out, [523, 659, 784, 1047, 784, 1047], 0.1, { type: 'square', dur: 0.12, vol: 0.15 }),
 };
 

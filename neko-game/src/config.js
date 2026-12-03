@@ -11,51 +11,124 @@ export const CONFIG = {
     fpsMax: 240, // これを超える瞬間値はFPS計算に入れない（同じ時刻のフレーム対策）
   },
 
+  // 横から見た部屋。横に長く、カメラが左右にスクロールする。座標は「部屋の座標」
+  field: {
+    width: 1200, // 部屋の横幅（画面2.5枚ぶん）
+    top: 130, // HUD の下から部屋
+    floorY: 720, // 床の高さ
+    gravity: 1800, // 猫のジャンプの重力(px/s²)
+    // キャットタワー：x を中心に、段 [高さy, 横幅, 中心からのずれ]。下から登れるよう段差はジャンプの届く範囲に
+    towers: [
+      { x: 330, tiers: [[610, 110, 0], [500, 100, 40], [390, 90, -30]] },
+      { x: 880, tiers: [[610, 110, 0], [500, 100, -40], [390, 90, 30]] },
+    ],
+    camera: { deadLeft: 170, deadRight: 310, follow: 5 }, // じゃらしがこの範囲（画面のx）から出たら追う
+  },
+
+  // じゃらしの操作：指より下にぶら下がる（指で猫が隠れない）。画面の上のほうを触って動かす
+  control: {
+    top: 140, // 指のyがここ〜bottom のとき、じゃらしは toyTop〜toyBottom（それより下を触っても床の手前まで）
+    bottom: 470,
+    toyTop: 220,
+    toyBottom: 700,
+    doubleTapSec: 0.3, // この秒数以内に近くを2回タップ → 引き上げ（猫がジャンプ）
+    doubleTapDist: 70,
+    longPressSec: 0.35, // 指を止めてこの秒数押し続ける → その場で小刻みにゆらす
+    longPressMove: 14, // これ以上動いたら長押しではなくドラッグ
+  },
+
   toy: {
     radius: 14,
-    startX: 240,
-    startY: 260,
+    startX: 640,
+    startY: 420,
     tapSpeed: 900, // タップ時に目標地点へ向かう速さ(px/s)
     dragSpeed: 5000, // ドラッグ時に指へ追従する速さ(px/s)
     arriveEpsilon: 0.5,
+    shake: { amp: 14, hz: 7 }, // 長押しのゆれ幅と速さ
+    yank: { height: 190, sec: 0.45, cooldownSec: 0.7 }, // ダブルタップの引き上げ
   },
 
   cat: {
     radius: 34,
-    startX: 240,
-    startY: 680,
+    startX: 420,
     baseSpeed: 95, // 基礎スピード(px/s)（tools/sim.mjs で調整：110→95）
     speedJitter: 0.1, // 基礎スピードのランダム幅(±10%)
     steer: 6, // 向きの変わりやすさ（大きいほど機敏）
-    catchDistance: 40, // この距離以内で捕まる
+    catchDistance: 40, // この距離以内で捕まる（猫の頭とじゃらし）
+    head: { x: 0.6, y: 1.4 }, // 頭の位置（足元から、半径に対する割合。絵の頭と合わせる）
+    jumpReach: 190, // その場ジャンプで届く高さ（足元から）
+    jumpTriggerX: 70, // じゃらしの真下このくらいまで来たら跳ぶ
+    hopMin: 70, // じゃらしがこれより高ければ跳ぶ
+    jumpCooldownSec: 0.6,
+    climbMargin: 30, // 段に飛び乗るとき、段の端からこれだけ内側まで来たら跳ぶ
+    // 緩急：忍び寄り→おしりプリプリ→飛びかかり→ひと休み。ときどきダッシュ
+    rhythm: {
+      stalkRange: 300, // じゃらしがこの距離以内で忍び寄りを始めることがある
+      stalkChancePerSec: [0.1, 0.35, 0.6, 0.9], // 気分 0〜3 ごとの起こりやすさ
+      stalkSec: [0.6, 1.2],
+      stalkSpeedMul: 0.35,
+      pounceSec: 0.5, // 飛びかかりの滞空時間
+      pounceMaxDist: 260, // 飛びかかれる横の距離
+      pounceMaxHeight: 240,
+      recoverSec: 0.7, // 飛びかかったあと止まる時間（反撃のチャンス）
+      dashChancePerSec: [0, 0.15, 0.3, 0.45],
+      dashSec: 0.5,
+      dashMul: 1.8,
+      lazyMul: 0.6, // たいくつなときの歩き
+    },
+    yankRangeX: 200, // 引き上げたとき、この横距離以内の猫がジャンプする
+    yankJumpMul: 1.25, // 引き上げに釣られたジャンプは高く跳ぶ
+    // かわしたときのボーナス（得点はコンボ倍率も掛かる。同じ技を続けると bonusDecay で減る）
+    bonus: {
+      dodge: { points: 40, excitement: 10, label: 'かわした！' },
+      jump: { points: 25, excitement: 7, label: 'ジャンプ！' },
+      decay: 0.7, // 続けるたびにこの倍率
+      recoverPerSec: 0.25, // 減った倍率が戻る速さ
+    },
   },
 
   // 年齢ごとの補正。食いつき＝機敏さ(steer)と、チュールや障害物への気の散りやすさ(lureMul)
   ages: {
     kitten: {
       name: 'まる', label: '子猫', desc: 'よく遊ぶ・すぐ興奮', excitementMul: 1.3, scoreMul: 0.7, basePointCap: 60,
-      speedMul: 1.1, steer: 8, lureMul: 0.7, size: 0.8, sit: null,
-      // highScore: 「高得点」の台詞を出す得点（年齢倍率を掛けた後。tools/sim.mjs の上手なボットの上位25%くらい）
-      highScore: { round: 200, game: 1500 },
+      speedMul: 1.1, steer: 8, lureMul: 0.7, size: 0.8, sit: null, wiggleSec: 0.45, jumpMul: 1.1,
+      // highScore: 「高得点」の台詞を出す得点（年齢倍率を掛けた後。tools/sim.mjs のボットの上位25〜40%くらい）
+      highScore: { round: 2500, game: 9000 },
       lines: { caught: 'つかまえたにゃ！', high: 'たのしかったにゃー！もっかいやろー！', low: 'ねむくなっちゃったにゃ…' },
     },
     adult: {
       name: 'ココ', label: '成猫', desc: 'ふつう', excitementMul: 1.0, scoreMul: 1.0, basePointCap: 100,
-      speedMul: 1.0, steer: 6, lureMul: 1.0, size: 1.0, sit: null,
-      highScore: { round: 400, game: 4000 },
+      speedMul: 1.0, steer: 6, lureMul: 1.0, size: 1.0, sit: null, wiggleSec: 0.65, jumpMul: 1.0,
+      highScore: { round: 2500, game: 14000 },
       lines: { caught: 'とったにゃ', high: 'なかなかやるにゃ', low: 'ちょっと物足りないにゃ' },
     },
     senior: {
       name: 'ごん', label: '老猫', desc: '座り込みがち・高得点', excitementMul: 0.6, scoreMul: 1.5, basePointCap: 100,
-      speedMul: 0.8, steer: 4, lureMul: 1.3, size: 1.1,
+      speedMul: 0.9, steer: 4, lureMul: 1.3, size: 1.1, wiggleSec: 0.7, jumpMul: 0.85,
       // じゃらしの速さ(直近1秒の平均px/s)がこの範囲を outSec 外れると座り込み、範囲内を recoverSec 続けると復帰
-      sit: { minSpeed: 100, maxSpeed: 300, outSec: 1.2, recoverSec: 2.0 },
-      highScore: { round: 600, game: 2500 },
+      sit: { minSpeed: 80, maxSpeed: 320, outSec: 1.6, recoverSec: 2.0 },
+      highScore: { round: 2800, game: 4000 },
       lines: { caught: 'やっと…つかまえたにゃ', high: 'ふぅ…まだまだ現役にゃ', low: '……zzzにゃ', sit: 'ちょっと休憩にゃ…' },
     },
   },
   ageOrder: ['kitten', 'adult', 'senior'],
   defaultAge: 'adult',
+
+  // 遊び方。むずかしい＝3匹（子猫・成猫・老猫）いっしょ。profile は得点・台詞（猫ごとの動きは ages）
+  modes: {
+    normal: { label: 'ふつう', desc: '猫1匹' },
+    hard: {
+      label: 'むずかしい', desc: '3匹いっしょ・得点×1.8',
+      profile: {
+        name: '3匹', label: 'むずかしい', excitementMul: 1.0, scoreMul: 1.8, basePointCap: 100, sit: null,
+        highScore: { round: 600, game: 5000 },
+        lines: { caught: 'つかまえたにゃ！', high: '3匹ともごきげんにゃ！', low: 'みんな飽きちゃったにゃ…' },
+      },
+      startXs: [180, 420, 1020], // 3匹の最初の位置
+    },
+  },
+  modeOrder: ['normal', 'hard'],
+  defaultMode: 'normal',
 
   // 柄は見た目のみ
   coats: { mike: { label: '三毛' }, white: { label: '白' }, black: { label: '黒' }, hachiware: { label: 'ハチワレ' } },
@@ -171,7 +244,8 @@ export const CONFIG = {
     warnSec: 1.5, // 出現前の予告
     blinkSec: 1.5, // 消える前に点滅する時間
     maxCount: 2, // 同時に出る数（予告中を含む）
-    area: { minX: 60, maxX: 420, minY: 240, maxY: 720 },
+    area: { minX: 60, maxX: 1140 }, // 床の上のこの範囲に置く（タワーの足元は避ける）
+    towerGap: 90,
     minGap: 120, // 猫・じゃらし・他の要素との最低距離
     spawnTries: 10,
     placeMinExcitement: 30, // この興奮度以上を保てているときだけ場所倍率

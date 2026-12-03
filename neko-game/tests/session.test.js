@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { putCatOnToy } from './helpers.js';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { spendStamina, roundSpeedFactor, mood, loadHighScore, recordHighScore } from '../src/session.js';
@@ -103,8 +104,7 @@ test('捕まってスタミナが0になったら、次のタップで結果発�
   const g = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
   run(g, CONFIG.round.readySec + 0.1);
   g.stamina = CONFIG.stamina.caughtPenaltySec - 1; // 捕まると0になる
-  g.cat.x = g.toy.x;
-  g.cat.y = g.toy.y;
+  putCatOnToy(g);
   update(g, DT, idle);
   assert.equal(g.lastResult.reason, 'caught');
   assert.equal(g.stamina, 0);

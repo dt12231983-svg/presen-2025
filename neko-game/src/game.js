@@ -1,23 +1,26 @@
-// ゲームの進行（タイトル・ラウンド・リザルト・ゲーム終了）。描画は ui.js
+// ゲームの進行（タイトル・ラウンド・リザルト・ゲーム終了）。プレイ中の1フレームは play.js、描画は ui.js
 import { CONFIG } from './config.js';
-import { evaluateMotion, createExcitement, updateExcitement, catSpeed, moodLevel } from './excitement.js';
-import { createCat, updateCat, catches, createSit, updateSit } from './cat.js';
-import { createScore, updateScore, finalizeRound } from './score.js';
-import { createItemState, updateItems, nearestItem, placeMultiplier, catTarget, createHide, updateHide } from './items.js';
+import { createExcitement } from './excitement.js';
+import { createCat } from './cat.js';
+import { createScore, finalizeRound } from './score.js';
+import { createItemState, createHide } from './items.js';
 import { drawRoundSetup, toyBoosts } from './round.js';
 import { spendStamina, roundSpeedFactor, mood, loadHighScore, recordHighScore } from './session.js';
+import { platforms, controlToField, updateCamera, centerCamera } from './field.js';
+import { createToy, setToyTarget, startYank, updateToy } from './toy.js';
+import { updatePlay } from './play.js';
 
 export { pickFavorites } from './round.js';
 
 /**
- * selection: { age, coat } を渡すとタイトルを飛ばしてすぐ始める（テスト用）。
+ * selection: { age, coat, mode } を渡すとタイトルを飛ばしてすぐ始める（テスト用）。
  * 省略するとタイトル画面から。storage: ハイスコア保存先（localStorage 互換。null なら保存しない）
  */
 export function createGame(rng = Math.random, selection = null, cfg = CONFIG, storage = null) {
   const game = {
     rng, storage, time: 0, phaseTime: 0, events: [],
     highScore: loadHighScore(storage, cfg.highScoreKey),
-    selection: { age: cfg.defaultAge, coat: cfg.defaultCoat, ...selection },
+    selection: { age: cfg.defaultAge, coat: cfg.defaultCoat, mode: cfg.defaultMode, ...selection },
   };
   if (selection) startGame(game, cfg);
   else game.phase = 'title';
@@ -30,9 +33,9 @@ export function meowLevel(excitement, cfg = CONFIG.audio) {
   return excitement < cfg.meowLevels[1] ? 'mid' : 'high';
 }
 
-const randIn = (rng, [lo, hi]) => lo + (hi - lo) * rng();
+export const randIn = (rng, [lo, hi]) => lo + (hi - lo) * rng();
 /** 音や演出のきっかけ。main.js が毎フレーム読み出す */
-const emit = (game, type, data = {}) => game.events.push({ type, ...data });
+export const emit = (game, type, data = {}) => game.events.push({ type, ...data });
 
 /** 新しいゲーム（スタミナ満タン・合計0）を始める */
 export function startGame(game, cfg = CONFIG) {
@@ -45,19 +48,39 @@ export function startGame(game, cfg = CONFIG) {
   startRound(game, cfg);
 }
 
+/** ふつう＝選んだ猫1匹、むずかしい＝3匹（柄は選んだ柄から順に別々） */
+function createCats(game, cfg) {
+  const sel = game.selection;
+  const factor = roundSpeedFactor(game.round, cfg.difficulty);
+  const specs = sel.mode === 'hard'
+    ? cfg.ageOrder.map((ageKey, i) => {
+      const coats = [sel.coat, ...cfg.coatOrder.filter((c) => c !== sel.coat)];
+      return { ageKey, coat: coats[i % coats.length], x: cfg.modes.hard.startXs[i] };
+    })
+    : [{ ageKey: sel.age, coat: sel.coat, x: cfg.cat.startX }];
+  return specs.map((s) => {
+    const cat = createCat(game.rng, cfg.cat, cfg.ages[s.ageKey], s, cfg.field);
+    cat.baseSpeed *= factor;
+    return cat;
+  });
+}
+
 export function startRound(game, cfg = CONFIG) {
   game.round++;
   game.phase = 'ready';
   game.phaseTime = 0;
+  const hard = game.selection.mode === 'hard';
   game.ageKey = game.selection.age;
-  game.age = cfg.ages[game.ageKey];
-  game.meowIn = randIn(game.rng, cfg.audio.meowIntervalSec);
+  game.age = hard ? cfg.modes.hard.profile : cfg.ages[game.ageKey]; // 得点の倍率・台詞・高得点の基準
   game.coat = game.selection.coat;
-  game.cat = createCat(game.rng, cfg.cat, game.age);
-  game.cat.baseSpeed *= roundSpeedFactor(game.round, cfg.difficulty);
-  game.sit = createSit();
+  game.meowIn = randIn(game.rng, cfg.audio.meowIntervalSec);
+  game.plats = platforms(cfg.field);
+  game.cats = createCats(game, cfg);
+  game.cat = game.cats[0]; // 1匹目（ふつうは唯一の猫）
   game.waitInput = true; // ラウンド開始のタップ位置にじゃらしが飛ばないよう、次の操作まで待つ
-  game.toy = { x: cfg.toy.startX, y: cfg.toy.startY, tx: cfg.toy.startX, ty: cfg.toy.startY, speed: cfg.toy.tapSpeed };
+  game.toy = createToy(cfg);
+  game.camX = centerCamera((game.toy.x + game.cats[hard ? 1 : 0].x) / 2, cfg);
+  game.finger = null; // 触っている指の位置（画面の座標。ひもの描画用）
   game.samples = [];
   game.excitement = createExcitement(cfg.excitement);
   game.setup = drawRoundSetup(game.rng, cfg); // おもちゃ・好きなおもちゃ・得意な動き
@@ -69,44 +92,30 @@ export function startRound(game, cfg = CONFIG) {
   game.hide = createHide();
   game.near = null; // じゃらしの近くの要素
   game.placeMul = 1;
-  game.lure = null; // 猫が気を取られている要素
-  game.lureSince = 0; // 気を取られ始めた時刻（「！」の出方に使う）
-  game.lureId = null;
-  game.lureSeen = -Infinity;
   game.mood = 0; // 猫の気分 0〜3（表情・マーク・BGM）
   game.matched = false; // 得意な動きができているか
+  game.speedMul = 1; // 興奮による猫の速さの倍率
+  game.bonusMul = { dodge: 1, jump: 1 }; // 同じ技を続けるとボーナスが減る
+  game.popups = []; // 「かわした！+40」などの浮かぶ文字 [{text, x, y, t}]
   game.lastResult = null;
-  game.speed = game.cat.baseSpeed;
 }
 
-/** タイトル画面の操作。actions: [{ kind: 'age'|'coat'|'start', key }]（タップ順） */
+/** タイトル画面の操作。actions: [{ kind: 'age'|'coat'|'mode'|'start', key }]（タップ順） */
 function updateTitle(game, actions, cfg) {
   for (const action of actions) {
     if (game.phase !== 'title') return;
     emit(game, 'ui');
     if (action.kind === 'age' && cfg.ages[action.key]) game.selection.age = action.key;
     if (action.kind === 'coat' && cfg.coats[action.key]) game.selection.coat = action.key;
+    if (action.kind === 'mode' && cfg.modes[action.key]) game.selection.mode = action.key;
     if (action.kind === 'start') startGame(game, cfg);
-  }
-}
-
-function moveToy(toy, dt, cfg) {
-  const dx = toy.tx - toy.x;
-  const dy = toy.ty - toy.y;
-  const dist = Math.hypot(dx, dy);
-  const step = toy.speed * dt;
-  if (dist <= Math.max(step, cfg.toy.arriveEpsilon)) {
-    toy.x = toy.tx;
-    toy.y = toy.ty;
-  } else {
-    toy.x += (dx / dist) * step;
-    toy.y += (dy / dist) * step;
   }
 }
 
 /**
  * 1フレーム進める。
- * input: { target: {x,y}|null, dragging, tapped, actions }（actions はタイトル画面で押されたボタン）
+ * input: { target: 指の位置(画面の座標)|null, dragging, tapped, yank, holding, down, actions }
+ *   yank: ダブルタップ（引き上げ）、holding: 長押し中（小刻みにゆらす）、actions: タイトル画面で押されたボタン
  */
 export function update(game, dt, input, cfg = CONFIG) {
   game.events = [];
@@ -126,12 +135,19 @@ export function update(game, dt, input, cfg = CONFIG) {
 
   const toy = game.toy;
   if (game.waitInput && (input.tapped || input.dragging)) game.waitInput = false;
-  if (input.target && !game.waitInput) {
-    toy.tx = input.target.x;
-    toy.ty = input.target.y;
-    toy.speed = input.dragging ? cfg.toy.dragSpeed : cfg.toy.tapSpeed;
+  game.yankedNow = false;
+  if (!game.waitInput) {
+    if (input.target && (input.tapped || input.dragging)) {
+      setToyTarget(toy, controlToField(input.target, game.camX, cfg), input.dragging, cfg);
+    }
+    if (input.yank && startYank(toy)) {
+      game.yankedNow = true;
+      emit(game, 'yank');
+    }
   }
-  moveToy(toy, dt, cfg);
+  game.finger = input.down && !game.waitInput ? input.target : null;
+  updateToy(toy, dt, !game.waitInput && !!input.holding, cfg);
+  game.camX = updateCamera(game.camX, toy.x, dt, cfg);
 
   game.samples.push({ t: game.time, x: toy.x, y: toy.y });
   const cutoff = game.time - cfg.motion.historySec;
@@ -144,7 +160,8 @@ export function update(game, dt, input, cfg = CONFIG) {
     }
     return;
   }
-  updatePlay(game, dt, cfg);
+  const end = updatePlay(game, dt, cfg);
+  if (end) endRound(game, end, cfg);
 }
 
 /** ラウンド終了：得点を確定して合計に加算。reason: 'caught' | 'timeout' */
@@ -172,88 +189,4 @@ function finishGame(game, cfg) {
   };
   game.phase = 'gameover';
   emit(game, 'gameover', { newRecord: rec.isNewRecord });
-}
-
-function updatePlay(game, dt, cfg) {
-  game.stamina = spendStamina(game.stamina, dt);
-  if (game.stamina <= 0) return endRound(game, 'timeout', cfg);
-  const toy = game.toy;
-  const favToy = game.setup.isFavoriteToy;
-  const prevPhase = new Map(game.items.list.map((it) => [it.id, it.phase]));
-  game.items = updateItems(game.items, dt, game.rng, [game.cat, toy], cfg.items);
-  const items = game.items.list;
-  for (const it of items) {
-    if (!prevPhase.has(it.id)) emit(game, 'warn', { item: it.type });
-    else if (prevPhase.get(it.id) === 'warn' && it.phase === 'active') emit(game, 'appear', { item: it.type });
-  }
-  game.hide = updateHide(game.hide, toy, items, dt, cfg.items, cfg.patterns.soft);
-  game.near = nearestItem(toy, items, cfg.items);
-  game.eval = evaluateMotion(game.samples, game.time, game.favorites, cfg, { hide: game.hide.score }, game.boosts);
-  const wasSitting = game.sit.sitting;
-  game.sit = updateSit(game.sit, game.eval.metrics.avgSpeed, dt, game.age.sit, game.hide.hidden);
-  const sitting = game.sit.sitting; // 座り込み中は追わず、興奮度が下がり、得点は入らない
-  if (sitting && !wasSitting) emit(game, 'sit');
-
-  game.excitement = updateExcitement(
-    game.excitement,
-    {
-      moving: game.eval.moving && !sitting,
-      match: game.eval.match,
-      dominant: game.eval.dominant,
-      favoriteToy: favToy,
-      ageMul: game.age.excitementMul,
-      decayMul: game.near ? cfg.items.types[game.near.type].decayMul : 1,
-      paused: game.hide.hidden && !sitting,
-    },
-    dt,
-    cfg.excitement,
-  );
-  game.speed = catSpeed(game.cat.baseSpeed, game.excitement.value, cfg.excitement);
-  const lv = moodLevel(game.excitement.value, cfg.excitement.moodLevels);
-  if (lv > game.mood) emit(game, 'moodup', { level: lv });
-  game.mood = lv;
-  const matched = !sitting && game.eval.moving && game.eval.match >= cfg.excitement.matchThreshold;
-  game.matched = matched;
-  game.placeMul = placeMultiplier(game.near, { excitement: game.excitement.value, matched }, cfg.items);
-  const prevCombo = game.score.combo;
-  game.score = updateScore(
-    game.score,
-    {
-      excitement: sitting ? 0 : game.excitement.value,
-      matched,
-      placeMul: game.placeMul,
-      favoriteToy: favToy,
-      basePointCap: game.age.basePointCap,
-      paused: game.hide.hidden && !sitting,
-    },
-    dt,
-    cfg.score,
-  );
-
-  if (game.score.combo > prevCombo) emit(game, 'combo', { combo: game.score.combo });
-  game.meowIn -= dt;
-  if (game.meowIn <= 0 && !sitting) {
-    emit(game, 'meow', { level: meowLevel(game.excitement.value, cfg.audio) });
-    game.meowIn = randIn(game.rng, cfg.audio.meowIntervalSec);
-  }
-
-  if (sitting) {
-    game.lure = null;
-    updateCat(game.cat, game.cat, 0, dt, cfg.cat, cfg.world); // その場で止まる
-    return;
-  }
-  const exRatio = game.excitement.value / cfg.excitement.max;
-  const target = catTarget(game.cat, toy, items, exRatio, cfg.items, game.age.lureMul);
-  game.lure = target.lure;
-  if (game.lure) {
-    // 新しく気を取られたら「！」（同じ物に一瞬だけ外れて戻ったときは出し直さない）
-    if (game.lure.id !== game.lureId || game.time - game.lureSeen > cfg.items.lureAlertGapSec) {
-      game.lureSince = game.time;
-      emit(game, 'lure', { item: game.lure.type });
-    }
-    game.lureId = game.lure.id;
-    game.lureSeen = game.time;
-  }
-  updateCat(game.cat, target, game.speed, dt, cfg.cat, cfg.world);
-  if (catches(game.cat, toy, cfg.cat)) endRound(game, 'caught', cfg);
 }

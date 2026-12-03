@@ -20,13 +20,15 @@ function pickType(rng, cfg) {
   return entries[entries.length - 1][0];
 }
 
-/** 猫・じゃらし・他の要素から離れた位置を探す（見つからなければ最後の候補） */
-function pickPosition(rng, cfg, avoid) {
+/** 床の上で、猫・じゃらし・他の要素・タワーの足元から離れた位置を探す（見つからなければ最後の候補） */
+function pickPosition(rng, cfg, avoid, type, field) {
   const a = cfg.area;
+  const y = field.floorY - cfg.types[type].radius;
   let p = null;
   for (let i = 0; i < cfg.spawnTries; i++) {
-    p = { x: a.minX + (a.maxX - a.minX) * rng(), y: a.minY + (a.maxY - a.minY) * rng() };
-    if (avoid.every((q) => dist(p, q) >= cfg.minGap)) break;
+    p = { x: a.minX + (a.maxX - a.minX) * rng(), y };
+    const farFromTowers = field.towers.every((t) => Math.abs(p.x - t.x) >= cfg.towerGap);
+    if (farFromTowers && avoid.every((q) => Math.abs(p.x - q.x) >= cfg.minGap)) break;
   }
   return p;
 }
@@ -35,7 +37,7 @@ function pickPosition(rng, cfg, avoid) {
  * dt 秒進める。予告(warn)→出現(active)→寿命で消滅。
  * avoid: 出現位置を避けたい点 [{x,y}]（猫・じゃらし）
  */
-export function updateItems(state, dt, rng = Math.random, avoid = [], cfg = CONFIG.items) {
+export function updateItems(state, dt, rng = Math.random, avoid = [], cfg = CONFIG.items, field = CONFIG.field) {
   const list = [];
   for (const it of state.list) {
     const next = { ...it, age: it.age + dt };
@@ -51,7 +53,7 @@ export function updateItems(state, dt, rng = Math.random, avoid = [], cfg = CONF
   if (nextSpawnIn <= 0) {
     if (list.length < cfg.maxCount) {
       const type = pickType(rng, cfg);
-      const pos = pickPosition(rng, cfg, [...avoid, ...list]);
+      const pos = pickPosition(rng, cfg, [...avoid, ...list], type, field);
       list.push({ id: nextId++, type, x: pos.x, y: pos.y, phase: 'warn', age: 0, life: randRange(rng, cfg.lifeSec) });
     }
     nextSpawnIn = randRange(rng, cfg.spawnIntervalSec);

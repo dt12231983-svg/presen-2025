@@ -6,6 +6,7 @@ import { expectedAssets, parseManifest, getImage, getSoundData } from '../src/as
 import { SYNTH } from '../src/synth.js';
 import { soundForEvent, loadMuted, saveMuted } from '../src/audio.js';
 import { createGame, update, meowLevel } from '../src/game.js';
+import { keepCatAway } from './helpers.js';
 
 const DT = 1 / 60;
 const idle = { target: null, dragging: false, tapped: false };
@@ -85,12 +86,9 @@ test('プレイ中に鳴き声・アイテムの予告と出現、捕まると c
   const ev = collect(g, 20);
   assert.ok(ev.some((e) => e.type === 'catch'), '捕まった');
   const g2 = createGame(() => 0.5, { age: 'adult', coat: 'mike' });
-  g2.toy.x = g2.toy.tx = 60;
-  g2.toy.y = g2.toy.ty = 160;
   const ev2 = [];
   for (let i = 0; i < 60 * 8; i++) {
-    g2.cat.x = 440; // 捕まらないよう猫を隅に置き続ける
-    g2.cat.y = 760;
+    keepCatAway(g2); // 捕まらないよう猫を隅に置き続ける
     update(g2, DT, idle);
     ev2.push(...g2.events);
   }
@@ -109,8 +107,7 @@ test('老猫の座り込み・コンボ・ハイスコア更新のイベント',
   const combos = [];
   for (let i = 0; i < 60 * 5; i++) {
     const a = (i / 60) * 2 * Math.PI;
-    c.cat.x = 440; // 捕まらないよう猫を隅に置き続ける
-    c.cat.y = 760;
+    keepCatAway(c); // 捕まらないよう猫を隅に置き続ける
     update(c, DT, { target: { x: 240 + 80 * Math.cos(a), y: 350 + 80 * Math.sin(a) }, dragging: true, tapped: i === 0 });
     combos.push(...c.events.filter((e) => e.type === 'combo').map((e) => e.combo));
   }

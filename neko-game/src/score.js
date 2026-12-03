@@ -46,6 +46,13 @@ export function updateScore(state, inp, dt, cfg = CONFIG.score) {
   };
 }
 
+/** かわした・ジャンプさせたボーナス（コンボ倍率を掛ける）。返り値: 加えた点 */
+export function addBonus(state, points) {
+  const add = points * state.comboMul;
+  state.raw += add;
+  return add;
+}
+
 /** 捕まった時点でラウンド得点を確定（年齢倍率を掛ける） */
 export function finalizeRound(state, ageScoreMul = 1) {
   return { roundScore: Math.round(state.raw * ageScoreMul), maxCombo: state.maxCombo };

@@ -11,7 +11,8 @@ Webで動く猫じゃらしミニゲーム。タップ／ドラッグでじゃ�
 
 ## ファイル構成
 index.html / src/{main,game,cat,input,excitement,score,items,ui,audio,config}.js / tests/
-- 追加：src/{round,session,title,result,sprites,catSprite,catMarks,assets,synth}.js（抽選・スタミナ/ハイスコア・タイトル・リザルト・おもちゃ等の図形・猫の全身・頭上のマーク・素材の差し替え口・仮の音）
+- 追加：src/{round,session,title,result,sprites,catSprite,catFace,catMarks,assets,synth}.js（抽選・スタミナ/ハイスコア・タイトル・リザルト・おもちゃ等の図形・猫の全身/顔・頭上のマーク・素材の差し替え口・仮の音）
+- 横から見た部屋：src/{field,toy,catAI,play,scene,meter}.js（床・タワー・カメラ・指→じゃらし／じゃらしの引き上げ・ゆらし／猫の緩急（忍び寄り→プリプリ→飛びかかり）／プレイ中の1フレーム／部屋の描画／老猫のメーター）
 - 素材：assets/manifest.json に登録したものだけ使う（docs/assets.md）
 - 調整：tools/sim.mjs（ボットで遊ばせて集計）、実機確認は docs/playtest.md
 

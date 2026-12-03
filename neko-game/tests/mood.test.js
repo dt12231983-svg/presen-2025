@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { moodLevel } from '../src/excitement.js';
-import { createCat, updateCat } from '../src/cat.js';
+import { createCat, stepCat } from '../src/cat.js';
+import { platforms } from '../src/field.js';
+import { keepCatAway } from './helpers.js';
 import { createGame, update } from '../src/game.js';
 
 const idle = { target: null, dragging: false, tapped: false };
@@ -29,35 +31,34 @@ test('気分の段階は興奮度で 0〜3', () => {
 
 test('猫が歩いた距離（足の動き）が増える', () => {
   const cat = createCat(() => 0.5);
-  updateCat(cat, { x: cat.x + 300, y: cat.y }, 100, 0.5);
+  cat.vx = 100;
+  for (let i = 0; i < 30; i++) stepCat(cat, 1 / 60, platforms());
   assert.ok(cat.stride > 0);
 });
 
 test('興奮度の段階が上がると moodup が出る', () => {
   const g = playing();
   g.excitement.value = CONFIG.excitement.moodLevels[1] + 5;
-  g.toy.x = g.toy.tx = 400; // 猫から離す
-  g.toy.y = g.toy.ty = 700;
+  keepCatAway(g);
   update(g, 1 / 60, idle);
   const e = g.events.find((x) => x.type === 'moodup');
   assert.ok(e, 'moodup が出る');
   assert.equal(g.mood, 2);
+  keepCatAway(g);
   update(g, 1 / 60, idle);
   assert.ok(!g.events.some((x) => x.type === 'moodup'), '同じ段階では出し直さない');
 });
 
 test('障害物に気を取られると lure（！）が1回だけ出る', () => {
   const g = playing();
-  g.cat.x = 240;
-  g.cat.y = 400;
-  g.toy.x = g.toy.tx = 240;
-  g.toy.y = g.toy.ty = 750;
-  g.items.list.push({ id: 99, type: 'churu', x: 300, y: 400, phase: 'active', age: 0, life: 99 });
+  keepCatAway(g);
+  const floor = CONFIG.field.floorY;
+  g.items.list.push({ id: 99, type: 'churu', x: g.cat.x - 60, y: floor - 18, phase: 'active', age: 0, life: 99 });
   update(g, 1 / 60, idle);
-  assert.equal(g.lure?.id, 99);
+  assert.equal(g.cat.lure?.id, 99);
   assert.ok(g.events.some((x) => x.type === 'lure' && x.item === 'churu'));
-  const since = g.lureSince;
+  const since = g.cat.lureSince;
   update(g, 1 / 60, idle);
   assert.ok(!g.events.some((x) => x.type === 'lure'), '続けて気になっている間は出し直さない');
-  assert.equal(g.lureSince, since);
+  assert.equal(g.cat.lureSince, since);
 });

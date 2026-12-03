@@ -18,7 +18,7 @@ export function expectedAssets(cfg = CONFIG) {
   for (const item of Object.keys(cfg.items.types)) images.push(`item_${item}`);
   const sounds = [
     'meow_low', 'meow_mid', 'meow_high', // 鳴き声（興奮度で変化）
-    'catch', 'combo', 'warn', 'appear', 'sit', 'ui', 'timeup', 'gameover', 'record', 'lure', 'moodup', // 効果音
+    'catch', 'combo', 'warn', 'appear', 'sit', 'ui', 'timeup', 'gameover', 'record', 'lure', 'moodup', 'wiggle', 'pounce', 'yank', 'bonus', // 効果音
     'bgm',
   ];
   return { images, sounds };
